@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -25,7 +26,11 @@ import androidx.compose.ui.unit.Dp
 fun LabelPlate(text: String, unit: Dp, modifier: Modifier = Modifier) {
     // Sized from the panel, not the system font scale, so it stays on the plate.
     val fontSize = with(LocalDensity.current) { (unit * 16).toSp() }
-    Box(modifier.size(unit * 108, unit * 32), contentAlignment = Alignment.Center) {
+    Box(
+        // The controls announce their own names, so screen readers skip the plate.
+        modifier.size(unit * 108, unit * 32).clearAndSetSemantics {},
+        contentAlignment = Alignment.Center,
+    ) {
         Canvas(Modifier.matchParentSize()) {
             val corner = CornerRadius(size.height * 0.15f)
             drawRoundRect(

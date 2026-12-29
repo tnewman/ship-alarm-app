@@ -7,6 +7,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 
+/** Marks the control that has keyboard focus. */
+val FocusColor = Color(0xFFFFD54F)
+
 /** Polished steel lit from above. */
 fun steel(top: Float, bottom: Float) = Brush.verticalGradient(
     0f to Color(0xFFF2F4F5),

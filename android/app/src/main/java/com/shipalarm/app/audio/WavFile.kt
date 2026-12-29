@@ -1,4 +1,4 @@
-package com.shipalarm.app
+package com.shipalarm.app.audio
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder

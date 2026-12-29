@@ -1,4 +1,4 @@
-package com.shipalarm.app
+package com.shipalarm.app.audio
 
 import java.io.File
 import org.junit.Assert.assertEquals

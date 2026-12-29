@@ -1,3 +1,17 @@
 <resources>
     <string name="app_name">Ship Alarm</string>
+
+    <string name="sound_ring">Ring</string>
+    <string name="sound_alarm">Alarm</string>
+    <string name="sound_thunk">Thunk</string>
+
+    <string name="button_description">%1$s button</string>
+    <string name="button_held">Held</string>
+    <string name="button_released">Released</string>
+    <string name="button_hold">hold</string>
+    <string name="button_release">release</string>
+
+    <string name="switch_description">%1$s switch</string>
+    <string name="switch_on">ON</string>
+    <string name="switch_off">OFF</string>
 </resources>

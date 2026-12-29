@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
@@ -26,7 +27,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -35,6 +38,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
+import com.shipalarm.app.R
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -73,10 +77,15 @@ fun ToggleSwitch(
         }
     }
     val measurer = rememberTextMeasurer()
+    val onText = stringResource(R.string.switch_on)
+    val offText = stringResource(R.string.switch_off)
+    val interactions = remember { MutableInteractionSource() }
+    val focused by interactions.collectIsFocusedAsState()
 
     Canvas(
         modifier
             .size(unit * 108, unit * 156)
+            .graphicsLayer()
             .semantics { contentDescription = description }
             .draggable(
                 orientation = Orientation.Vertical,
@@ -101,7 +110,7 @@ fun ToggleSwitch(
             )
             .toggleable(
                 value = on,
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interactions,
                 indication = null,
                 role = Role.Switch,
                 onValueChange = onChange,
@@ -125,7 +134,7 @@ fun ToggleSwitch(
         val style = TextStyle(
             color = Color(0xFFF1EEE2), fontSize = (12 * u).toSp(), fontWeight = FontWeight.Bold
         )
-        for ((text, y) in listOf("ON" to 10 * u, "OFF" to 146 * u)) {
+        for ((text, y) in listOf(onText to 10 * u, offText to 146 * u)) {
             val layout = measurer.measure(text, style)
             drawText(
                 layout,
@@ -154,6 +163,14 @@ fun ToggleSwitch(
             tipRadius,
             tip,
         )
+
+        if (focused) {
+            val outset = Offset(4 * u, 4 * u)
+            drawRoundRect(
+                FocusColor, plateTopLeft - outset, Size(72 * u, 120 * u),
+                CornerRadius(14 * u), style = Stroke(2.5f * u),
+            )
+        }
     }
 }
 
