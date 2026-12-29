@@ -3,7 +3,9 @@ package io.github.tnewman.shipalarm.app.audio
 import android.content.res.AssetManager
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.media.VolumeShaper
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.withContext
 
 /** Something that can loop one sound. */
@@ -11,18 +13,25 @@ interface Player {
     /** Starts looping from the beginning of the sound. */
     fun start()
 
-    /** Silences the sound immediately. */
+    /** Silences the sound, fading out too quickly to seem delayed. */
     fun stop()
 
     fun release()
 }
 
+private val fadeToSilence = VolumeShaper.Configuration.Builder()
+    .setDuration(FADE_MILLIS)
+    .setCurve(floatArrayOf(0f, 1f), floatArrayOf(1f, 0f))
+    .setInterpolatorType(VolumeShaper.Configuration.INTERPOLATOR_TYPE_LINEAR)
+    .build()
+
 /**
  * Loops a sound held entirely in an [AudioTrack], which repeats it at exact
  * sample positions, so there is no gap at the loop point.
  */
-class LoopPlayer(wav: WavFile) : Player {
+class TrackLoop(wav: WavFile) : Loop {
     private val frames = wav.frames
+    private var fade: VolumeShaper? = null
 
     private val track = AudioTrack.Builder()
         .setAudioAttributes(soundAttributes)
@@ -42,15 +51,23 @@ class LoopPlayer(wav: WavFile) : Player {
         .build()
         .apply { write(wav.pcm, 0, wav.pcm.size) }
 
-    override fun start() {
+    override fun play() {
         track.reloadStaticData() // rewind
         track.setLoopPoints(0, frames, -1) // -1 repeats forever
         track.play()
     }
 
-    override fun stop() {
+    override fun fadeOut() {
+        fade = track.createVolumeShaper(fadeToSilence).apply {
+            apply(VolumeShaper.Operation.PLAY)
+        }
+    }
+
+    override fun halt() {
         track.pause() // unlike stop(), takes effect at once
         track.stop()
+        fade?.close() // back to full volume
+        fade = null
     }
 
     override fun release() = track.release()
@@ -64,5 +81,7 @@ suspend fun loadLoopPlayers(assets: AssetManager): Map<Sound, Player> {
         }
     }
     // No suspension from here on, so cancellation cannot leak a track.
-    return wavs.mapValues { (_, wav) -> LoopPlayer(wav) }
+    // Not the view model's scope, which is cancelled before its players are released.
+    val scope = MainScope()
+    return wavs.mapValues { (_, wav) -> FadingPlayer(TrackLoop(wav), scope) }
 }

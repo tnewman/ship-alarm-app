@@ -21,6 +21,27 @@ class FakePlayer : Player {
     }
 }
 
+/** Records what is done to the track, in order. */
+class FakeLoop : Loop {
+    val calls = mutableListOf<String>()
+
+    override fun play() {
+        calls += "play"
+    }
+
+    override fun fadeOut() {
+        calls += "fade out"
+    }
+
+    override fun halt() {
+        calls += "halt"
+    }
+
+    override fun release() {
+        calls += "release"
+    }
+}
+
 /** Audio focus as the rest of the phone would affect it. */
 class FakeAudioFocus : AudioFocus {
     var held = false
