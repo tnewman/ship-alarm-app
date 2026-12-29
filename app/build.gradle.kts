@@ -4,13 +4,13 @@ plugins {
 }
 
 android {
-    namespace = "com.shipalarm.app"
+    namespace = "io.github.tnewman.shipalarm.app"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
-        applicationId = "com.shipalarm.app"
+        applicationId = "io.github.tnewman.shipalarm.app"
         minSdk = 26
         targetSdk = 37
         versionCode = 1

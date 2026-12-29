@@ -37,11 +37,11 @@ Gradle uses every connected device unless told otherwise, so set
 `--device=<serial>` to `android` commands:
 
 ## Structure
-- `app/src/main/java/com/shipalarm/app/audio/`: `SoundBoard` owns the players
-  and audio focus.
-- `app/src/main/java/com/shipalarm/app/ui/`: `AlarmViewModel` tracks the
-  controls and whether the app is visible. `AlarmScreen` wires it to the
-  stateless `AlarmPanel`.
+- `app/src/main/java/io/github/tnewman/shipalarm/app/audio/`: `SoundBoard`
+  owns the players and audio focus.
+- `app/src/main/java/io/github/tnewman/shipalarm/app/ui/`: `AlarmViewModel`
+  tracks the controls and whether the app is visible. `AlarmScreen` wires it to
+  the stateless `AlarmPanel`.
 - `sounds/`: Python scripts that extract the sounds from a recording. See
   `sounds/SOUNDS.md`.
 
