@@ -6,7 +6,7 @@ freighter's alarm. See `README.md` for project setup.
 1. Make a change
 2. Write tests
 3. Run unit tests
-4. Perform exploratory testing using the emulator
+4. Perform exploratory testing using the emulator where relevant
 5. Run Android tests
 
 ## Commands
