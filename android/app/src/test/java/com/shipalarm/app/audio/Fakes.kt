@@ -21,20 +21,37 @@ class FakePlayer : Player {
     }
 }
 
+/** Audio focus as the rest of the phone would affect it. */
 class FakeAudioFocus : AudioFocus {
-    var grant = true
     var held = false
-    var requests = 0
-    lateinit var listener: AudioFocus.Listener
+        private set
+    private var inCall = false
+    private var listener: AudioFocus.Listener? = null
 
     override fun request(listener: AudioFocus.Listener): Boolean {
-        requests++
+        if (inCall) return false
         this.listener = listener
-        if (grant) held = true
-        return grant
+        held = true
+        return true
     }
 
     override fun abandon() {
+        listener = null
         held = false
+    }
+
+    fun callStarts() {
+        inCall = true
+        listener?.onFocusLostTemporarily()
+    }
+
+    fun callEnds() {
+        inCall = false
+        listener?.onFocusGained()
+    }
+
+    /** Also what unplugging headphones does. */
+    fun anotherAppTakesOver() {
+        listener?.onFocusLost()
     }
 }

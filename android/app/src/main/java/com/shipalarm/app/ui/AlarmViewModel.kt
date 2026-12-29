@@ -32,7 +32,7 @@ data class AlarmUiState(
  */
 class AlarmViewModel(
     private val savedState: SavedStateHandle,
-    private val soundBoard: SoundBoard,
+    internal val soundBoard: SoundBoard,
 ) : ViewModel() {
     private val state = MutableStateFlow(AlarmUiState(switchedOn = restoreSwitches()))
     val uiState: StateFlow<AlarmUiState> = state.asStateFlow()
@@ -83,7 +83,7 @@ class AlarmViewModel(
     }
 
     companion object {
-        internal const val SWITCHED_ON = "switchedOn"
+        private const val SWITCHED_ON = "switchedOn"
 
         val Factory = viewModelFactory {
             initializer {

@@ -19,6 +19,9 @@ class SoundBoard(
     private var wanted = emptySet<Sound>()
     private val playing = mutableSetOf<Sound>()
 
+    /** The sounds that are looping right now. */
+    val playingSounds: Set<Sound> get() = playing.toSet()
+
     /** Loads the sounds, then starts any already asked for. */
     suspend fun load() {
         players = loadPlayers()

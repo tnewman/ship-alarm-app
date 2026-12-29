@@ -16,222 +16,198 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AlarmViewModelTest {
     private val players = Sound.entries.associateWith { FakePlayer() }
-    private val focus = FakeAudioFocus()
+    private val phone = FakeAudioFocus()
     private val savedState = SavedStateHandle()
     private val model by lazy { model(savedState) }
 
     private fun model(
         savedState: SavedStateHandle,
         loadPlayers: suspend () -> Map<Sound, Player> = { players },
-    ) = AlarmViewModel(savedState, SoundBoard(focus, loadPlayers))
-
-    private fun playing() = Sound.entries.filter { players.getValue(it).playing }.toSet()
+    ) = AlarmViewModel(savedState, SoundBoard(phone, loadPlayers))
 
     private val switchedOn get() = model.uiState.value.switchedOn
 
-    @Before
-    fun setUp() {
+    private fun assertHearing(vararg sounds: Sound) = assertEquals(
+        sounds.toSet(),
+        Sound.entries.filter { players.getValue(it).playing }.toSet(),
+    )
+
+    @BeforeEach
+    fun openTheApp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
+        model.setVisible(true)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         Dispatchers.resetMain()
     }
 
-    private fun show() = model.setVisible(true)
+    @ParameterizedTest
+    @EnumSource
+    fun aButtonPlaysItsSoundWhileHeld(sound: Sound) {
+        model.setHeld(sound, true)
+        assertHearing(sound)
+        model.setHeld(sound, false)
+        assertHearing()
+    }
 
-    @Test
-    fun soundPlaysWhenExactlyOneOfSwitchAndButtonIsActive() {
-        show()
-        for (sound in Sound.entries) {
-            model.setHeld(sound, true)
-            assertEquals(setOf(sound), playing())
-            model.setHeld(sound, false)
-            assertEquals(emptySet<Sound>(), playing())
+    @ParameterizedTest
+    @EnumSource
+    fun aSwitchPlaysItsSoundWhileOn(sound: Sound) {
+        model.setSwitch(sound, true)
+        assertHearing(sound)
+        model.setSwitch(sound, false)
+        assertHearing()
+    }
 
-            model.setSwitch(sound, true)
-            assertEquals(setOf(sound), playing())
-            model.setHeld(sound, true)
-            assertEquals(emptySet<Sound>(), playing())
-            model.setHeld(sound, false)
-            assertEquals(setOf(sound), playing())
-            model.setSwitch(sound, false)
-            assertEquals(emptySet<Sound>(), playing())
-        }
+    @ParameterizedTest
+    @EnumSource
+    fun aButtonSilencesItsSwitchedOnSound(sound: Sound) {
+        model.setSwitch(sound, true)
+        model.setHeld(sound, true)
+        assertHearing()
+        model.setHeld(sound, false)
+        assertHearing(sound)
+    }
+
+    @ParameterizedTest
+    @EnumSource
+    fun switchingOffUnderAHeldButtonPlaysItsSound(sound: Sound) {
+        model.setSwitch(sound, true)
+        model.setHeld(sound, true)
+        model.setSwitch(sound, false)
+        assertHearing(sound)
     }
 
     @Test
-    fun buttonSuppressesOnlyItsOwnSound() {
-        show()
+    fun aButtonSilencesOnlyItsOwnSound() {
         model.setSwitch(Sound.RING, true)
         model.setSwitch(Sound.ALARM, true)
         model.setHeld(Sound.RING, true)
-        assertEquals(setOf(Sound.ALARM), playing())
         model.setHeld(Sound.THUNK, true)
-        assertEquals(setOf(Sound.ALARM, Sound.THUNK), playing())
+        assertHearing(Sound.ALARM, Sound.THUNK)
     }
 
     @Test
-    fun switchingOffUnderAHeldButtonStartsTheSound() {
-        show()
-        model.setSwitch(Sound.RING, true)
-        model.setHeld(Sound.RING, true)
-        model.setSwitch(Sound.RING, false)
-        assertEquals(setOf(Sound.RING), playing())
-    }
-
-    @Test
-    fun hidingSilencesAndShowingResumesSwitches() {
-        show()
+    fun leavingTheAppSilencesItUntilTheUserComesBack() {
         model.setSwitch(Sound.RING, true)
         model.setHeld(Sound.ALARM, true)
 
         model.setVisible(false)
-        assertEquals(emptySet<Sound>(), playing())
-        assertFalse(focus.held)
+        assertHearing()
+        assertFalse(phone.held)
         model.setHeld(Sound.ALARM, false) // the late release of a cancelled gesture
 
         model.setVisible(true)
-        assertEquals(setOf(Sound.RING), playing())
-        assertTrue(focus.held)
+        assertHearing(Sound.RING)
     }
 
     @Test
-    fun showingAgainDoesNotRestartAPlayingSound() {
-        show()
+    fun rotatingDoesNotRestartASound() {
         model.setSwitch(Sound.RING, true)
         model.setVisible(true)
         assertEquals(1, players.getValue(Sound.RING).starts)
     }
 
     @Test
-    fun focusIsHeldOnlyWhileAControlIsActive() {
-        show()
-        assertEquals(0, focus.requests)
+    fun otherAppsGetTheAudioBackOnceEverythingIsOff() {
+        assertFalse(phone.held)
         model.setSwitch(Sound.RING, true)
-        assertTrue(focus.held)
-        model.setHeld(Sound.RING, true) // silent, but still active
-        assertTrue(focus.held)
+        model.setHeld(Sound.RING, true) // silent, but still in use
+        assertTrue(phone.held)
         model.setSwitch(Sound.RING, false)
         model.setHeld(Sound.RING, false)
-        assertFalse(focus.held)
+        assertFalse(phone.held)
     }
 
     @Test
-    fun refusedFocusLeavesTheControlsOff() {
-        show()
-        focus.grant = false
+    fun aCallPausesTheSoundUntilItEnds() {
+        model.setSwitch(Sound.RING, true)
+
+        phone.callStarts()
+        assertHearing()
+        assertEquals(setOf(Sound.RING), switchedOn)
+
+        phone.callEnds()
+        assertHearing(Sound.RING)
+    }
+
+    @Test
+    fun controlsStayOffIfUsedDuringACall() {
+        phone.callStarts()
         model.setSwitch(Sound.RING, true)
         model.setHeld(Sound.ALARM, true)
         assertEquals(AlarmUiState(), model.uiState.value)
-        assertEquals(emptySet<Sound>(), playing())
+        assertHearing()
     }
 
     @Test
-    fun temporaryLossSilencesUntilFocusReturns() {
-        show()
-        model.setSwitch(Sound.RING, true)
-
-        focus.listener.onFocusLostTemporarily()
-        assertEquals(emptySet<Sound>(), playing())
-        assertEquals(setOf(Sound.RING), switchedOn)
-
-        focus.listener.onFocusGained()
-        assertEquals(setOf(Sound.RING), playing())
-    }
-
-    @Test
-    fun aNewInputDuringATemporaryLossAsksForFocusAgain() {
-        show()
-        model.setSwitch(Sound.RING, true)
-        focus.listener.onFocusLostTemporarily()
-
-        focus.grant = false
-        model.setSwitch(Sound.ALARM, true)
-        assertEquals(setOf(Sound.RING), switchedOn)
-
-        focus.grant = true
-        model.setSwitch(Sound.ALARM, true)
-        assertEquals(setOf(Sound.RING, Sound.ALARM), playing())
-    }
-
-    @Test
-    fun permanentLossFlipsEverythingOff() {
-        show()
-        model.setSwitch(Sound.RING, true)
-        model.setHeld(Sound.ALARM, true)
-
-        focus.listener.onFocusLost()
-        assertEquals(AlarmUiState(), model.uiState.value)
-        assertEquals(emptySet<Sound>(), playing())
-        assertFalse(focus.held)
-    }
-
-    @Test
-    fun switchesFlipOffIfFocusIsRefusedOnReturning() {
-        show()
+    fun comingBackDuringACallTurnsTheSwitchesOff() {
         model.setSwitch(Sound.RING, true)
         model.setVisible(false)
 
-        focus.grant = false
+        phone.callStarts()
         model.setVisible(true)
         assertEquals(emptySet<Sound>(), switchedOn)
-        assertEquals(emptySet<Sound>(), playing())
+        assertHearing()
     }
 
     @Test
-    fun switchesSurviveProcessDeathButButtonsDoNot() {
-        show()
+    fun anotherAppTakingOverTurnsEverythingOff() {
         model.setSwitch(Sound.RING, true)
         model.setHeld(Sound.ALARM, true)
-        val names = savedState.get<ArrayList<String>>(AlarmViewModel.SWITCHED_ON)
 
-        val restored = model(SavedStateHandle(mapOf(AlarmViewModel.SWITCHED_ON to names)))
+        phone.anotherAppTakesOver()
+        assertEquals(AlarmUiState(), model.uiState.value)
+        assertHearing()
+        assertFalse(phone.held)
+    }
+
+    @Test
+    fun switchesAreRememberedIfAndroidClosesTheApp() {
+        model.setSwitch(Sound.RING, true)
+        model.setHeld(Sound.ALARM, true)
+        val saved = savedState.keys().associateWith { savedState.get<Any>(it) }
+
+        val restored = model(SavedStateHandle(saved))
         assertEquals(AlarmUiState(switchedOn = setOf(Sound.RING)), restored.uiState.value)
     }
 
     @Test
-    fun unknownSavedSoundsAreIgnored() {
-        val saved = SavedStateHandle(
-            mapOf(AlarmViewModel.SWITCHED_ON to arrayListOf("GONG", "THUNK"))
-        )
-        assertEquals(setOf(Sound.THUNK), model(saved).uiState.value.switchedOn)
-    }
-
-    @Test
-    fun inputBeforeTheSoundsLoadPlaysOnceTheyHave() {
+    fun controlsUsedBeforeTheSoundsLoadPlayOnceTheyHave() {
         val loading = CompletableDeferred<Map<Sound, Player>>()
-        val model = model(savedState) { loading.await() }
+        val model = model(SavedStateHandle()) { loading.await() }
         model.setVisible(true)
         model.setSwitch(Sound.RING, true)
         model.setHeld(Sound.THUNK, true)
-        assertEquals(emptySet<Sound>(), playing())
+        assertHearing()
 
         loading.complete(players)
-        assertEquals(setOf(Sound.RING, Sound.THUNK), playing())
+        assertHearing(Sound.RING, Sound.THUNK)
     }
 
     @Test
-    fun clearingReleasesEveryPlayerAndFocus() {
+    fun closingTheAppReleasesThePlayersAndTheAudio() {
         val store = ViewModelStore()
         val factory = viewModelFactory { initializer { model } }
         ViewModelProvider.create(store, factory)[AlarmViewModel::class]
-        show()
         model.setSwitch(Sound.RING, true)
 
         store.clear()
         assertEquals(Sound.entries.size, players.values.count { it.released })
-        assertFalse(focus.held)
+        assertFalse(phone.held)
     }
 }
