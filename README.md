@@ -32,8 +32,12 @@ The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 ```
 
 ### Run the Android tests
-These need a running emulator (see [Deploy to an emulator](#deploy-to-an-emulator))
-or a connected device.
+These need a running emulator or a connected device.
 ```bash
 ./gradlew connectedDebugAndroidTest
+```
+
+### Deploy to a device
+```bash
+./gradlew installDebug
 ```
