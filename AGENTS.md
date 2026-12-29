@@ -2,6 +2,13 @@
 An Android app (Kotlin, Jetpack Compose) that plays looping sounds from a
 freighter's alarm. See `README.md` for project setup.
 
+## Development Loop
+1. Make a change
+2. Write tests
+3. Run unit tests
+4. Perform exploratory testing using the emulator
+5. Run Android tests
+
 ## Commands
 Run from the root of the project.
 
@@ -22,7 +29,8 @@ whose state is `device`.
   until it is available. Work on docs or the sound scripts can go ahead.
 - If there are several, ask the user which to use.
 - Never create, start or shut down an emulator yourself.
-- Never use a physical device, even if it is the only one connected.
+- Only use a physical device if the user explicitly asks to install the app on 
+  the physical device.
 
 Gradle uses every connected device unless told otherwise, so set
 `ANDROID_SERIAL` on every Gradle and `adb` command that uses a device, and pass
