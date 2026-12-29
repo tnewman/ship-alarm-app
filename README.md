@@ -1,0 +1,14 @@
+# Ship Alarm
+Ship Alarm is an Android app with a push button and a toggle switch for each of
+three looping sounds: ring, alarm and thunk.
+
+The push button plays a sound until released. The toggle switch 
+plays a sound until toggled again.
+
+## Project Setup
+1. Install a JDK, version 17 or newer.
+2. Install [Android CLI](https://developer.android.com/cli).
+3. Install the Android SDK:
+   ```bash
+   android sdk install platform-tools cmdline-tools/latest
+   ```
