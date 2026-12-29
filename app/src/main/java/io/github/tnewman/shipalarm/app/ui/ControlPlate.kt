@@ -27,6 +27,7 @@ fun ControlPlate(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val screw = screwPainters()
     Box(modifier.width(unit * 120)) {
         // In its own layer so that moving a control does not redraw it.
         Canvas(Modifier.matchParentSize().graphicsLayer()) {
@@ -38,8 +39,8 @@ fun ControlPlate(
                 cornerRadius = corner,
             )
             drawRoundRect(Color(0x66FFFFFF), cornerRadius = corner, style = Stroke(u))
-            drawScrew(Offset(center.x, 10 * u), 5 * u, angle = 20f)
-            drawScrew(Offset(center.x, size.height - 10 * u), 5 * u, angle = -55f)
+            drawScrew(screw, Offset(center.x, 10 * u), 5 * u, angle = 20f)
+            drawScrew(screw, Offset(center.x, size.height - 10 * u), 5 * u, angle = -55f)
         }
         Column(
             // The space above and below is for the screws.

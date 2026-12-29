@@ -24,7 +24,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.key.Key
@@ -33,6 +32,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -68,6 +68,7 @@ fun PushButton(
     val state = stringResource(if (pressed) R.string.button_held else R.string.button_released)
     val action = stringResource(if (pressed) R.string.button_release else R.string.button_hold)
 
+    val collar = painterResource(R.drawable.button_collar)
     var focused by remember { mutableStateOf(false) }
     val input = remember { ButtonInput { report(it) } }
     DisposableEffect(Unit) { onDispose(input::releaseKey) }
@@ -92,7 +93,7 @@ fun PushButton(
             .focusable()
             .graphicsLayer()
             // The collar never moves, so the cap has a layer of its own.
-            .drawBehind { drawCollar() }
+            .drawBehind { drawArtwork(collar, size.minDimension / 112f) }
             .graphicsLayer()
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -116,34 +117,6 @@ fun PushButton(
         drawCap(r, travel)
         if (focused) drawCircle(FocusColor, r * 0.98f, style = Stroke(r * 0.05f))
     }
-}
-
-/** The knurled steel collar around the cap, and the dark well inside it. */
-private fun DrawScope.drawCollar() {
-    val r = size.minDimension / 2
-    drawSoftShadow(center + Offset(r * 0.03f, r * 0.07f), r * 0.90f, r * 0.09f, alpha = 0.55f)
-
-    drawCircle(machined(center, Color(0xFFB4BABF), Color(0xFF41474C)), r * 0.92f)
-    // knurling: a dark groove and a lit ridge for each tooth
-    val teeth = 96
-    repeat(teeth) { i ->
-        rotate(360f * i / teeth) {
-            val from = center + Offset(r * 0.835f, 0f)
-            val to = center + Offset(r * 0.915f, 0f)
-            drawLine(Color(0x80000000), from, to, strokeWidth = r * 0.022f)
-            val lit = Offset(0f, r * 0.022f)
-            drawLine(Color(0x38FFFFFF), from + lit, to + lit, strokeWidth = r * 0.014f)
-        }
-    }
-    drawCircle(edge(r * 0.92f, Color(0x80FFFFFF), Color(0x99000000)), r * 0.92f, style = Stroke(r * 0.015f))
-
-    // smooth face
-    drawCircle(machined(center, Color(0xFFCDD2D6), Color(0xFF666D73)), r * 0.82f)
-    drawCircle(edge(r * 0.82f, Color(0x66000000), Color(0x55FFFFFF)), r * 0.825f, style = Stroke(r * 0.015f))
-
-    // The chamfer faces inwards, so it is lit at the bottom and not the top.
-    drawCircle(edge(r * 0.72f, Color(0xFF2A2E32), Color(0xFFD5DADD)), r * 0.725f)
-    drawCircle(Color(0xFF0B0C0D), r * 0.695f)
 }
 
 /** The matte red cap, slightly dished. [travel] is 0 when out and 1 when pushed in. */
@@ -203,13 +176,6 @@ private fun DrawScope.drawCap(r: Float, travel: Float) {
         style = Stroke(r * 0.022f),
     )
 }
-
-/** Shading for a ring of [radius] around the center, from its top to its bottom. */
-private fun DrawScope.edge(radius: Float, top: Color, bottom: Color) = Brush.verticalGradient(
-    listOf(top, bottom),
-    startY = center.y - radius,
-    endY = center.y + radius,
-)
 
 /** Whether a touch in a square [width] wide lands on the round button inside it. */
 internal fun isOnButton(touch: Offset, width: Float): Boolean {

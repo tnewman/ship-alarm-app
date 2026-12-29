@@ -78,6 +78,7 @@ fun AlarmPanel(
 @Composable
 private fun SteelBackground() {
     // In its own layer so that moving a control does not redraw it.
+    val screw = screwPainters()
     Canvas(Modifier.fillMaxSize().graphicsLayer()) {
         drawRect(
             Brush.verticalGradient(listOf(Color(0xFF858D93), Color(0xFF6E767C), Color(0xFF545B61)))
@@ -98,10 +99,10 @@ private fun SteelBackground() {
         // Kept clear of the status bar and the screen's rounded corners.
         val top = inset * 2.5f
         val bottom = size.height - inset * 2.5f
-        drawScrew(Offset(inset, top), radius, angle = 30f)
-        drawScrew(Offset(size.width - inset, top), radius, angle = -65f)
-        drawScrew(Offset(inset, bottom), radius, angle = 80f)
-        drawScrew(Offset(size.width - inset, bottom), radius, angle = -10f)
+        drawScrew(screw, Offset(inset, top), radius, angle = 30f)
+        drawScrew(screw, Offset(size.width - inset, top), radius, angle = -65f)
+        drawScrew(screw, Offset(inset, bottom), radius, angle = 80f)
+        drawScrew(screw, Offset(size.width - inset, bottom), radius, angle = -10f)
     }
 }
 

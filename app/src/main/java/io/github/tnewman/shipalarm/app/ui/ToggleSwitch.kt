@@ -24,7 +24,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
@@ -34,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -53,7 +53,6 @@ import kotlinx.coroutines.launch
 
 private const val SWING = 1.0f // radians either side of straight out
 private const val LEVER_LENGTH = 46f // panel units
-private const val LIGHT_ANGLE = -1.9f // radians, clockwise from 3 o'clock
 
 /** A bat-handle toggle switch: up is on, down is off. Tap it or drag the handle. */
 @Composable
@@ -83,6 +82,8 @@ fun ToggleSwitch(
             )
         }
     }
+    val mount = painterResource(R.drawable.switch_mount)
+    val screw = screwPainters()
     val measurer = rememberTextMeasurer()
     val onText = stringResource(R.string.switch_on)
     val offText = stringResource(R.string.switch_off)
@@ -96,7 +97,9 @@ fun ToggleSwitch(
             // Only the handle moves, so it has a layer of its own.
             .drawBehind {
                 val u = size.width / 108f
-                drawMount(u)
+                drawArtwork(mount, u)
+                drawScrew(screw, Offset(center.x, 30 * u), 3.2f * u, angle = 20f)
+                drawScrew(screw, Offset(center.x, 126 * u), 3.2f * u, angle = -55f)
                 val style = TextStyle(
                     color = Color(0xFFF1EEE2),
                     fontSize = (11 * u).toSp(),
@@ -172,73 +175,6 @@ internal class LeverDrag {
         on = side
         return side
     }
-}
-
-/** The mounting plate, with the nut and threaded bushing the handle comes out of. */
-private fun DrawScope.drawMount(u: Float) {
-    val topLeft = Offset(22 * u, 22 * u)
-    val plate = Size(64 * u, 112 * u)
-    val corner = CornerRadius(6 * u)
-    for (spread in 1..3) {
-        drawRoundRect(
-            Color(0x1A000000),
-            topLeft + Offset(-spread * 0.5f * u, (2 - spread * 0.5f) * u),
-            Size(plate.width + spread * u, plate.height + spread * u),
-            corner,
-        )
-    }
-    drawRoundRect(
-        Brush.verticalGradient(listOf(Color(0xFF8B9399), Color(0xFF687076))),
-        topLeft, plate, corner,
-    )
-    drawRoundRect(
-        Brush.verticalGradient(
-            listOf(Color(0x66FFFFFF), Color(0x40000000)),
-            startY = topLeft.y,
-            endY = topLeft.y + plate.height,
-        ),
-        topLeft, plate, corner,
-        style = Stroke(0.8f * u),
-    )
-    drawScrew(Offset(center.x, 30 * u), 3.2f * u, angle = 20f)
-    drawScrew(Offset(center.x, 126 * u), 3.2f * u, angle = -55f)
-
-    drawSoftShadow(center + Offset(u, 2.5f * u), 17 * u, 3 * u, alpha = 0.45f)
-    drawHexNut(center, 18 * u)
-
-    // threaded bushing
-    drawSoftShadow(center + Offset(0.5f * u, u), 11.5f * u, 1.5f * u, alpha = 0.5f)
-    drawCircle(machined(center, Color(0xFFE1E5E8), Color(0xFF5A6066)), 11.5f * u)
-    for (radius in listOf(10f, 8.6f, 7.2f)) {
-        drawCircle(Color(0x70000000), radius * u, style = Stroke(0.5f * u))
-        drawCircle(Color(0x40FFFFFF), (radius - 0.5f) * u, style = Stroke(0.4f * u))
-    }
-    drawCircle(Color(0xFF121416), 5.8f * u)
-}
-
-/** A thin nut: a flat face with six bevels, each lit according to where it faces. */
-private fun DrawScope.drawHexNut(center: Offset, radius: Float) {
-    fun corner(i: Int, distance: Float): Offset {
-        val a = Math.PI.toFloat() / 3 * i
-        return center + Offset(distance * cos(a), distance * sin(a))
-    }
-
-    val face = Path()
-    repeat(6) { i ->
-        val bevel = Path().apply {
-            moveTo(corner(i, radius))
-            lineTo(corner(i + 1, radius))
-            lineTo(corner(i + 1, radius * 0.84f))
-            lineTo(corner(i, radius * 0.84f))
-            close()
-        }
-        // 1 faces the light, from above and a little left; -1 faces away.
-        val facing = cos(Math.PI.toFloat() / 3 * (i + 0.5f) - LIGHT_ANGLE)
-        drawPath(bevel, lerp(Color(0xFF3B4045), Color(0xFFD8DCDF), (facing + 1) / 2))
-        if (i == 0) face.moveTo(corner(i, radius * 0.84f)) else face.lineTo(corner(i, radius * 0.84f))
-    }
-    face.close()
-    drawPath(face, machined(center, Color(0xFFBDC3C7), Color(0xFF686F75)))
 }
 
 private fun Path.moveTo(point: Offset) = moveTo(point.x, point.y)

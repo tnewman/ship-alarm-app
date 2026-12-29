@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A red lamp in a steel bezel, lit. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:pathData="M24,13.44a12,12 0,1 1,0 24a12,12 0,1 1,0 -24z"
+        android:fillColor="#66000000" />
+    <path
+        android:pathData="M24,12a12,12 0,1 1,0 24a12,12 0,1 1,0 -24z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="24"
+                android:startY="12"
+                android:endX="24"
+                android:endY="36">
+                <item android:offset="0" android:color="#FFF2F4F5" />
+                <item android:offset="0.45" android:color="#FFAAB1B6" />
+                <item android:offset="0.7" android:color="#FF7D858B" />
+                <item android:offset="1" android:color="#FFBCC2C6" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M24,15.12a8.88,8.88 0,1 1,0 17.76a8.88,8.88 0,1 1,0 -17.76z"
+        android:fillColor="#15181B" />
+    <path
+        android:pathData="M24,16.32a7.68,7.68 0,1 1,0 15.36a7.68,7.68 0,1 1,0 -15.36z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="22.08"
+                android:centerY="21.7"
+                android:gradientRadius="10.75">
+                <item android:offset="0" android:color="#FFFFE0D8" />
+                <item android:offset="0.5" android:color="#FFFF2A1A" />
+                <item android:offset="1" android:color="#FFD10F06" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- the glow spills over the bezel and onto the plate -->
+    <path
+        android:pathData="M24,0a24,24 0,1 1,0 48a24,24 0,1 1,0 -48z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="24"
+                android:centerY="24"
+                android:gradientRadius="24">
+                <item android:offset="0" android:color="#80FF3020" />
+                <item android:offset="0.4" android:color="#60FF3020" />
+                <item android:offset="1" android:color="#00FF3020" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>
