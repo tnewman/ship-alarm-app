@@ -4,6 +4,7 @@ three looping sounds: ring, alarm and thunk.
 
 The push button plays a sound until released. The toggle switch 
 plays a sound until toggled again. Closing the app turns everything off.
+A red light under each sound's name is lit while that sound is on.
 
 ## Project Setup
 1. Install the latest LTS JDK

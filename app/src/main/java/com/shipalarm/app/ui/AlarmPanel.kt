@@ -4,12 +4,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,15 +25,16 @@ import androidx.compose.ui.unit.min
 import com.shipalarm.app.R
 import com.shipalarm.app.audio.Sound
 
-// Size of the three columns, including margins, in panel units.
-private const val PANEL_WIDTH = 372f
-private const val PANEL_HEIGHT = 432f
+// Size of the three plates, including margins, in panel units.
+private const val PANEL_WIDTH = 384f
+private const val PANEL_HEIGHT = 404f
 
-/** A gray steel panel with a column of controls for each sound. */
+/** A gray steel panel with a plate of controls for each sound. */
 @Composable
 fun AlarmPanel(
     switchedOn: Set<Sound>,
     held: Set<Sound>,
+    sounding: Set<Sound>,
     onSwitch: (Sound, Boolean) -> Unit,
     onHold: (Sound, Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -48,24 +47,20 @@ fun AlarmPanel(
         ) {
             // one panel unit: as large as fits in both directions
             val unit = min(min(maxWidth / PANEL_WIDTH, maxHeight / PANEL_HEIGHT), 1.8.dp)
-            Row(horizontalArrangement = Arrangement.spacedBy(unit * 8)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(unit * 6)) {
                 for (sound in Sound.entries) {
                     val name = stringResource(sound.label)
-                    val plate = name.toUpperCase(LocalLocale.current)
-                    Column(
-                        Modifier.padding(vertical = unit * 8),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        LabelPlate(plate, unit)
-                        Spacer(Modifier.height(unit * 10))
+                    ControlPlate(unit) {
+                        LabelPlate(name.toUpperCase(LocalLocale.current), unit)
+                        Spacer(Modifier.height(unit * 8))
+                        IndicatorLight(lit = sound in sounding, unit = unit)
+                        Spacer(Modifier.height(unit * 8))
                         PushButton(
                             description = stringResource(R.string.button_description, name),
                             pressed = sound in held,
                             onPressedChange = { onHold(sound, it) },
                             unit = unit,
                         )
-                        Spacer(Modifier.height(unit * 40))
-                        LabelPlate(plate, unit)
                         Spacer(Modifier.height(unit * 8))
                         ToggleSwitch(
                             description = stringResource(R.string.switch_description, name),
@@ -115,8 +110,9 @@ private fun SteelBackground() {
 @Composable
 private fun AlarmPanelPreview() {
     AlarmPanel(
-        switchedOn = setOf(Sound.ALARM),
+        switchedOn = setOf(Sound.ALARM, Sound.THUNK),
         held = setOf(Sound.THUNK),
+        sounding = setOf(Sound.ALARM),
         onSwitch = { _, _ -> },
         onHold = { _, _ -> },
     )

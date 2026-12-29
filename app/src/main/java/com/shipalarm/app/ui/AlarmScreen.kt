@@ -25,6 +25,7 @@ fun AlarmScreen(viewModel: AlarmViewModel = viewModel(factory = AlarmViewModel.F
     AlarmPanel(
         switchedOn = state.switchedOn,
         held = state.held,
+        sounding = state.sounding,
         onSwitch = viewModel::setSwitch,
         onHold = viewModel::setHeld,
         // The screen timing out would otherwise silence a switched-on sound,

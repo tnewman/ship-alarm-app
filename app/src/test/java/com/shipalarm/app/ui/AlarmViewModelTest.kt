@@ -88,6 +88,21 @@ class AlarmViewModelTest {
         assertHearing(sound)
     }
 
+    @ParameterizedTest
+    @EnumSource
+    fun aSoundIsOnWhenExactlyOneOfItsControlsIs(sound: Sound) {
+        fun assertOn(on: Boolean) =
+            assertEquals(if (on) setOf(sound) else emptySet(), model.uiState.value.sounding)
+
+        assertOn(false)
+        model.setSwitch(sound, true)
+        assertOn(true)
+        model.setHeld(sound, true)
+        assertOn(false)
+        model.setSwitch(sound, false)
+        assertOn(true)
+    }
+
     @Test
     fun aButtonSilencesOnlyItsOwnSound() {
         model.setSwitch(Sound.RING, true)

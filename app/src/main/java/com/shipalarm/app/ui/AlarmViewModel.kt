@@ -19,6 +19,9 @@ data class AlarmUiState(
     val switchedOn: Set<Sound> = emptySet(),
     val held: Set<Sound> = emptySet(),
 ) {
+    /** The sounds that are on: exactly one of the switch and button is. */
+    val sounding: Set<Sound> get() = switchedOn + held - switchedOn.intersect(held)
+
     /** Whether any control is on, even if the two of a sound cancel out. */
     val isActive: Boolean get() = switchedOn.isNotEmpty() || held.isNotEmpty()
 }
@@ -67,9 +70,7 @@ class AlarmViewModel(private val soundBoard: SoundBoard) : ViewModel() {
 
     private fun show(next: AlarmUiState) {
         state.value = next
-        // A sound plays if exactly one of its switch and button is on.
-        val on = next.switchedOn + next.held - next.switchedOn.intersect(next.held)
-        soundBoard.play(on)
+        soundBoard.play(next.sounding)
         if (!next.isActive) soundBoard.abandonFocus()
     }
 
