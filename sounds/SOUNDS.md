@@ -37,7 +37,7 @@ Each sound can also be generated individually, for example `uv run thunk.py`.
 
 ## Playback
 
-Each file is designed to loop seamlessly. Press `Ctrl+C` to stop playback.
+Each file is stereo and designed to loop seamlessly. Press `Ctrl+C` to stop playback.
 
 ```bash
 ffplay -nodisp -loop 0 out/thunk.wav

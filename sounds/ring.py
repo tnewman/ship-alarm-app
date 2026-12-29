@@ -79,20 +79,18 @@ def delay_samples(samples, delay):
 
 
 def align_alarm(recording, template, expected_start):
-    """Find a repeat of the alarm near `expected_start` and line it up.
+    """Find a repeat of the alarm near `expected_start` in a mono recording.
 
-    Returns the matching stretch of the recording, the template shifted to fit
-    it, and how far the repeat was from the expected position, in samples.
+    Returns where the best match starts, plus the fraction of a sample by which
+    the repeat is later than that.
     """
     search_start = expected_start - SEARCH_MARGIN
     search_end = expected_start + len(template) + SEARCH_MARGIN
-    search = recording[search_start:search_end]
-    score = signal.correlate(search, template, "valid")
+    score = signal.correlate(recording[search_start:search_end], template,
+                             "valid")
     best = int(np.argmax(score))
     fraction = subsample_peak_offset(*score[best - 1:best + 2])
-    mixed = search[best:best + len(template)]
-    lag = best - SEARCH_MARGIN + fraction
-    return mixed, delay_samples(template, fraction), lag
+    return search_start + best, fraction
 
 
 def subtract_alarm(mixed, alarm):
@@ -116,15 +114,25 @@ def subtract_alarm(mixed, alarm):
 
 
 def extract_ringing(recording):
-    """Subtract the alarm from each of its repeats and return what is left."""
+    """Subtract the alarm from each of its repeats and return what is left.
+
+    Both channels are aligned using the mono mix, so they stay in step.
+    """
+    mono = recording.mean(axis=1)
     template = cut(recording, *CLEAN_ALARM_S)
+    mono_template = template.mean(axis=1)
     trim = int(EDGE_TRIM_S * SAMPLE_RATE)
     pieces = []
     for offset_s in REPEAT_OFFSETS_S:
         start_s = CLEAN_ALARM_S[0] + offset_s
-        mixed, alarm, lag = align_alarm(recording, template,
-                                        round(start_s * SAMPLE_RATE))
-        cleaned = subtract_alarm(mixed, alarm)
+        expected = round(start_s * SAMPLE_RATE)
+        start, fraction = align_alarm(mono, mono_template, expected)
+        mixed = recording[start:start + len(template)]
+        cleaned = np.column_stack([
+            subtract_alarm(mixed_channel,
+                           delay_samples(template_channel, fraction))
+            for mixed_channel, template_channel in zip(mixed.T, template.T)])
+        lag = start - expected + fraction
         print(f"  repeat at {start_s:5.2f} s: "
               f"lag {lag / SAMPLE_RATE * 1000:+.2f} ms, "
               f"level removed {level_db(mixed) - level_db(cleaned):.1f} dB")
@@ -192,12 +200,12 @@ def choose_loop(ringing, flutter_period, fade_length):
 
 
 def main():
-    mono = load_recording().mean(axis=1)
-    recording = butterworth(mono, 8, THUNK_CUTOFF_HZ, "highpass")
+    recording = butterworth(load_recording(), 8, THUNK_CUTOFF_HZ, "highpass")
     fade_length = int(CROSSFADE_S * SAMPLE_RATE)
 
     ringing = crossfade_join(extract_ringing(recording), fade_length)
-    loop = choose_loop(ringing, measure_flutter_period(ringing), fade_length)
+    mono = ringing.mean(axis=1)
+    loop = choose_loop(mono, measure_flutter_period(mono), fade_length)
     print(f"  cut at {loop.start / SAMPLE_RATE:.2f} s, "
           f"{loop.length / SAMPLE_RATE:.3f} s long, "
           f"end match {loop.end_match:.2f}")

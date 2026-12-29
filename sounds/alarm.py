@@ -41,19 +41,19 @@ LEAD_IN_S = 0.01  # audio kept before an onset
 LOOP_FADE_S = 0.01
 
 
-def subtract_thunk(mono):
+def subtract_thunk(samples):
     """Turn down each part of the spectrum by how loud the thunk is there."""
-    _, _, thunk_stft = signal.stft(cut(mono, *THUNK_ONLY_S), **STFT)
+    _, _, thunk_stft = signal.stft(cut(samples, *THUNK_ONLY_S), **STFT)
     thunk_power = np.percentile(np.abs(thunk_stft) ** 2, THUNK_PERCENTILE,
                                 axis=1, keepdims=True)
-    _, _, stft = signal.stft(mono, **STFT)
+    _, _, stft = signal.stft(samples, **STFT)
     gain = np.clip(
         1 - THUNK_OVERSUBTRACTION * thunk_power
         / (np.abs(stft) ** 2 + EPSILON),
         MIN_GAIN, 1)
     gain = ndimage.uniform_filter(gain, size=(3, 3))
     _, cleaned = signal.istft(stft * gain, **STFT)
-    return cleaned[:len(mono)]
+    return cleaned[:len(samples)]
 
 
 def keep_alarm_harmonics(samples):
@@ -81,10 +81,16 @@ def find_pulse_onsets(mono):
             if first < i < last and not loud[i - quiet:i].any()]
 
 
+def clean_channel(samples):
+    """Remove the thunk from one channel of the recording."""
+    cleaned = keep_alarm_harmonics(subtract_thunk(samples))
+    return butterworth(cleaned, 8, HIGHPASS_HZ, "highpass")
+
+
 def main():
-    mono = load_recording().mean(axis=1)
-    cleaned = keep_alarm_harmonics(subtract_thunk(mono))
-    cleaned = butterworth(cleaned, 8, HIGHPASS_HZ, "highpass")
+    stereo = load_recording()
+    mono = stereo.mean(axis=1)  # both channels are cut at the same points
+    cleaned = np.column_stack([clean_channel(channel) for channel in stereo.T])
 
     # loop from the second pulse to the third, plus the crossfade
     onsets = find_pulse_onsets(mono)

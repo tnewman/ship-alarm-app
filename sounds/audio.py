@@ -42,12 +42,15 @@ def butterworth(samples, order, cutoff_hz, kind, axis=0):
 
 
 def fade_in_ramp(length):
-    """Equal-power fade-in curve. Reverse it to get the matching fade-out."""
-    return np.sin(np.linspace(0, np.pi / 2, length))
+    """Equal-power fade-in curve for stereo audio, shape (length, 1).
+
+    Reverse it to get the matching fade-out.
+    """
+    return np.sin(np.linspace(0, np.pi / 2, length))[:, None]
 
 
 def make_loop(samples, fade_length):
-    """Crossfade the tail of a mono sound onto its head so that it loops.
+    """Crossfade the tail of a stereo sound onto its head so that it loops.
 
     The result is `fade_length` samples shorter than the input.
     """
