@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.lifecycle.Lifecycle
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -54,6 +55,19 @@ class UserJourneyTest(private val sound: String) {
         assertSoundsPlaying(1)
 
         switch().performClick()
+        switch().assertIsOff()
+        assertSoundsPlaying(0)
+    }
+
+    @Test
+    fun reopeningTheAppStartsWithTheSwitchOff() {
+        switch().performClick()
+        assertSoundsPlaying(1)
+
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        assertSoundsPlaying(0)
+
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         switch().assertIsOff()
         assertSoundsPlaying(0)
     }

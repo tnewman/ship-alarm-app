@@ -1,6 +1,5 @@
 package com.shipalarm.app.ui
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
@@ -29,13 +28,10 @@ import org.junit.jupiter.params.provider.EnumSource
 class AlarmViewModelTest {
     private val players = Sound.entries.associateWith { FakePlayer() }
     private val phone = FakeAudioFocus()
-    private val savedState = SavedStateHandle()
-    private val model by lazy { model(savedState) }
+    private val model by lazy { model() }
 
-    private fun model(
-        savedState: SavedStateHandle,
-        loadPlayers: suspend () -> Map<Sound, Player> = { players },
-    ) = AlarmViewModel(savedState, SoundBoard(phone, loadPlayers))
+    private fun model(loadPlayers: suspend () -> Map<Sound, Player> = { players }) =
+        AlarmViewModel(SoundBoard(phone, loadPlayers))
 
     private val switchedOn get() = model.uiState.value.switchedOn
 
@@ -102,17 +98,29 @@ class AlarmViewModelTest {
     }
 
     @Test
-    fun leavingTheAppSilencesItUntilTheUserComesBack() {
+    fun closingAndReopeningTheAppTurnsEverythingOff() {
         model.setSwitch(Sound.RING, true)
         model.setHeld(Sound.ALARM, true)
 
         model.onHidden(rotating = false)
+        assertEquals(AlarmUiState(), model.uiState.value)
         assertHearing()
         assertFalse(phone.held)
         model.setHeld(Sound.ALARM, false) // the late release of a cancelled gesture
 
         model.onShown()
-        assertHearing(Sound.RING)
+        assertEquals(AlarmUiState(), model.uiState.value)
+        assertHearing()
+    }
+
+    @Test
+    fun controlsStayOffWhileTheAppIsClosed() {
+        model.onHidden(rotating = false)
+        model.setSwitch(Sound.RING, true)
+        model.setHeld(Sound.ALARM, true)
+        assertEquals(AlarmUiState(), model.uiState.value)
+        assertHearing()
+        assertFalse(phone.held)
     }
 
     @Test
@@ -124,6 +132,7 @@ class AlarmViewModelTest {
         assertHearing(Sound.RING)
         model.onShown()
         assertHearing(Sound.RING)
+        assertEquals(setOf(Sound.RING), switchedOn)
         assertEquals(1, players.getValue(Sound.RING).starts)
     }
 
@@ -169,17 +178,6 @@ class AlarmViewModelTest {
     }
 
     @Test
-    fun comingBackDuringACallTurnsTheSwitchesOff() {
-        model.setSwitch(Sound.RING, true)
-        model.onHidden(rotating = false)
-
-        phone.callStarts()
-        model.onShown()
-        assertEquals(emptySet<Sound>(), switchedOn)
-        assertHearing()
-    }
-
-    @Test
     fun anotherAppTakingOverTurnsEverythingOff() {
         model.setSwitch(Sound.RING, true)
         model.setHeld(Sound.ALARM, true)
@@ -191,19 +189,9 @@ class AlarmViewModelTest {
     }
 
     @Test
-    fun switchesAreRememberedIfAndroidClosesTheApp() {
-        model.setSwitch(Sound.RING, true)
-        model.setHeld(Sound.ALARM, true)
-        val saved = savedState.keys().associateWith { savedState.get<Any>(it) }
-
-        val restored = model(SavedStateHandle(saved))
-        assertEquals(AlarmUiState(switchedOn = setOf(Sound.RING)), restored.uiState.value)
-    }
-
-    @Test
     fun controlsUsedBeforeTheSoundsLoadPlayOnceTheyHave() {
         val loading = CompletableDeferred<Map<Sound, Player>>()
-        val model = model(SavedStateHandle()) { loading.await() }
+        val model = model { loading.await() }
         model.onShown()
         model.setSwitch(Sound.RING, true)
         model.setHeld(Sound.THUNK, true)
