@@ -1,4 +1,6 @@
 # Ship Alarm
+<img src="docs/logo.png" alt="Ship Alarm logo: a freighter on a red push button" width="128">
+
 Ship Alarm is an Android app to play back sounds from a ship 
 alarm from a freighter.
 
