@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.lerp
 
 /** Marks the control that has keyboard focus. */
 val FocusColor = Color(0xFFFFD54F)
@@ -33,4 +34,39 @@ fun DrawScope.drawScrew(center: Offset, radius: Float, angle: Float) {
             cap = StrokeCap.Round,
         )
     }
+}
+
+/** The soft shadow of a round part, fading out either side of its [radius]. */
+fun DrawScope.drawSoftShadow(center: Offset, radius: Float, softness: Float, alpha: Float) {
+    val dark = Color.Black.copy(alpha = alpha)
+    val outer = radius + softness
+    drawCircle(
+        Brush.radialGradient(
+            0f to dark,
+            (radius - softness) / outer to dark,
+            1f to Color.Transparent,
+            center = center,
+            radius = outer,
+        ),
+        outer,
+        center,
+    )
+}
+
+/** Satin steel turned on a lathe, which reflects light in opposite fans. */
+fun machined(center: Offset, light: Color, dark: Color): Brush {
+    val middle = lerp(dark, light, 0.45f)
+    // Clockwise from 3 o'clock. The light is above and to the left.
+    return Brush.sweepGradient(
+        0f to middle,
+        0.125f to lerp(middle, light, 0.6f),
+        0.25f to middle,
+        0.375f to dark,
+        0.5f to middle,
+        0.625f to light,
+        0.75f to middle,
+        0.875f to dark,
+        1f to middle,
+        center = center,
+    )
 }
