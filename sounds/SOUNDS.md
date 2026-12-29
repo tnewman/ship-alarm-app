@@ -52,8 +52,9 @@ ffplay -nodisp -loop 0 out/alarm.wav
 - **Ringing:** The alarm repeats every 6.04 seconds, so a clean copy from before
   the ringing starts is subtracted from later repetitions. A short, even section
   of the result is used for the loop.
-- **Alarm:** One pulse is taken from before the ringing starts, and the thunk is
-  filtered out.
+- **Alarm:** One pulse is taken from before the ringing starts. The thunk and the
+  recording's clicks are filtered out, and the decay after the pulse is smoothed.
+  The loop is joined in the quiet gap between pulses.
 
 ## Design
 
