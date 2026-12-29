@@ -1,6 +1,5 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.android.junit)
     alias(libs.plugins.kotlin.compose)
 }
 
@@ -47,12 +46,11 @@ android {
     }
 
     // The sounds are used straight from the extraction scripts' output.
-    sourceSets.getByName("main").assets.directories.add("../../sounds/out")
-}
+    sourceSets.getByName("main").assets.directories.add("../sounds/out")
 
-// The JUnit plugin adds its own Compose extension, which the tests don't use.
-configurations.configureEach {
-    exclude(group = "de.mannodermaus.junit5", module = "android-test-compose-junit6")
+    testOptions {
+        unitTests.all { it.useJUnitPlatform() }
+    }
 }
 
 dependencies {
@@ -68,11 +66,9 @@ dependencies {
     testImplementation(libs.junit.jupiter.api)
     testImplementation(libs.junit.jupiter.params)
     testRuntimeOnly(libs.junit.jupiter.engine)
+    testRuntimeOnly(libs.junit.platform.launcher)
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation(platform(libs.junit.bom))
-    androidTestImplementation(libs.androidx.compose.ui.test)
-    androidTestImplementation(libs.junit.jupiter.api)
-    androidTestImplementation(libs.junit.jupiter.params)
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.runner)
 }

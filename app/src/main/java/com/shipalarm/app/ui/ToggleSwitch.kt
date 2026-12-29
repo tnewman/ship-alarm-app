@@ -90,20 +90,15 @@ fun ToggleSwitch(
             .draggable(
                 orientation = Orientation.Vertical,
                 state = rememberDraggableState { delta ->
-                    drag.position = (drag.position - delta / halfTravel).coerceIn(-1f, 1f)
+                    // Up the screen is negative.
+                    val side = drag.move(-delta / halfTravel)
                     scope.launch(start = CoroutineStart.UNDISPATCHED) {
                         lever.snapTo(drag.position)
                     }
-                    // Flip as the lever crosses the middle.
-                    val side = if (drag.position == 0f) drag.on else drag.position > 0f
-                    if (side != drag.on) {
-                        drag.on = side
-                        onChange(side)
-                    }
+                    if (side != null) onChange(side)
                 },
                 onDragStarted = {
-                    drag.position = lever.value.coerceIn(-1f, 1f)
-                    drag.on = isOn
+                    drag.grab(lever.value, isOn)
                     dragging = true
                 },
                 onDragStopped = { dragging = false },
@@ -174,9 +169,25 @@ fun ToggleSwitch(
     }
 }
 
-private class LeverDrag {
+/** A lever being dragged: -1 is fully down and 1 fully up. */
+internal class LeverDrag {
     var position = 0f
-    var on = false
+        private set
+    private var on = false
+
+    fun grab(position: Float, on: Boolean) {
+        this.position = position.coerceIn(-1f, 1f)
+        this.on = on
+    }
+
+    /** Moves the lever, and returns the new side if it has crossed the middle. */
+    fun move(distance: Float): Boolean? {
+        position = (position + distance).coerceIn(-1f, 1f)
+        val side = if (position == 0f) on else position > 0f
+        if (side == on) return null
+        on = side
+        return side
+    }
 }
 
 private fun DrawScope.drawHexNut(center: Offset, radius: Float) {

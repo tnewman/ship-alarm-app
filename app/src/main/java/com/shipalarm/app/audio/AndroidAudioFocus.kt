@@ -24,13 +24,7 @@ class AndroidAudioFocus(private val context: Context) : AudioFocus {
 
     private val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
         .setAudioAttributes(soundAttributes)
-        .setOnAudioFocusChangeListener { change ->
-            when (change) {
-                AudioManager.AUDIOFOCUS_GAIN -> listener?.onFocusGained()
-                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> listener?.onFocusLostTemporarily()
-                AudioManager.AUDIOFOCUS_LOSS -> listener?.onFocusLost()
-            }
-        }
+        .setOnAudioFocusChangeListener { change -> listener?.let { report(change, it) } }
         .build()
 
     // Unplugged headphones must not send the sound to the speaker.
@@ -61,6 +55,17 @@ class AndroidAudioFocus(private val context: Context) : AudioFocus {
         if (receiving) {
             context.unregisterReceiver(noisyReceiver)
             receiving = false
+        }
+    }
+
+    internal companion object {
+        /** Passes on one of [AudioManager]'s focus changes. */
+        fun report(change: Int, listener: AudioFocus.Listener) {
+            when (change) {
+                AudioManager.AUDIOFOCUS_GAIN -> listener.onFocusGained()
+                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> listener.onFocusLostTemporarily()
+                AudioManager.AUDIOFOCUS_LOSS -> listener.onFocusLost()
+            }
         }
     }
 }

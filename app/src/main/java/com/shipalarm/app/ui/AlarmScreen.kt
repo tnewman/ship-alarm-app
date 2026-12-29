@@ -16,10 +16,9 @@ fun AlarmScreen(viewModel: AlarmViewModel = viewModel(factory = AlarmViewModel.F
     val activity = LocalActivity.current
 
     LifecycleStartEffect(viewModel) {
-        viewModel.setVisible(true)
+        viewModel.onShown()
         onStopOrDispose {
-            // Rotating restarts the activity but should not interrupt the sound.
-            if (activity?.isChangingConfigurations != true) viewModel.setVisible(false)
+            viewModel.onHidden(rotating = activity?.isChangingConfigurations == true)
         }
     }
 

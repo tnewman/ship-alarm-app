@@ -47,7 +47,7 @@ class AlarmViewModelTest {
     @BeforeEach
     fun openTheApp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        model.setVisible(true)
+        model.onShown()
     }
 
     @AfterEach
@@ -106,20 +106,34 @@ class AlarmViewModelTest {
         model.setSwitch(Sound.RING, true)
         model.setHeld(Sound.ALARM, true)
 
-        model.setVisible(false)
+        model.onHidden(rotating = false)
         assertHearing()
         assertFalse(phone.held)
         model.setHeld(Sound.ALARM, false) // the late release of a cancelled gesture
 
-        model.setVisible(true)
+        model.onShown()
         assertHearing(Sound.RING)
     }
 
     @Test
-    fun rotatingDoesNotRestartASound() {
+    fun rotatingDoesNotInterruptASound() {
         model.setSwitch(Sound.RING, true)
-        model.setVisible(true)
+
+        // The activity is hidden and shown again.
+        model.onHidden(rotating = true)
+        assertHearing(Sound.RING)
+        model.onShown()
+        assertHearing(Sound.RING)
         assertEquals(1, players.getValue(Sound.RING).starts)
+    }
+
+    @Test
+    fun soundsPlayTogetherAndStoppingOneLeavesTheOthers() {
+        Sound.entries.forEach { model.setSwitch(it, true) }
+        assertHearing(Sound.RING, Sound.ALARM, Sound.THUNK)
+
+        model.setSwitch(Sound.ALARM, false)
+        assertHearing(Sound.RING, Sound.THUNK)
     }
 
     @Test
@@ -157,10 +171,10 @@ class AlarmViewModelTest {
     @Test
     fun comingBackDuringACallTurnsTheSwitchesOff() {
         model.setSwitch(Sound.RING, true)
-        model.setVisible(false)
+        model.onHidden(rotating = false)
 
         phone.callStarts()
-        model.setVisible(true)
+        model.onShown()
         assertEquals(emptySet<Sound>(), switchedOn)
         assertHearing()
     }
@@ -190,7 +204,7 @@ class AlarmViewModelTest {
     fun controlsUsedBeforeTheSoundsLoadPlayOnceTheyHave() {
         val loading = CompletableDeferred<Map<Sound, Player>>()
         val model = model(SavedStateHandle()) { loading.await() }
-        model.setVisible(true)
+        model.onShown()
         model.setSwitch(Sound.RING, true)
         model.setHeld(Sound.THUNK, true)
         assertHearing()

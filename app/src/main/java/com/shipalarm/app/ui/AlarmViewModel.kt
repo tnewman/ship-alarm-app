@@ -32,7 +32,7 @@ data class AlarmUiState(
  */
 class AlarmViewModel(
     private val savedState: SavedStateHandle,
-    internal val soundBoard: SoundBoard,
+    private val soundBoard: SoundBoard,
 ) : ViewModel() {
     private val state = MutableStateFlow(AlarmUiState(switchedOn = restoreSwitches()))
     val uiState: StateFlow<AlarmUiState> = state.asStateFlow()
@@ -57,7 +57,14 @@ class AlarmViewModel(
         show(state.value.copy(held = if (down) held + sound else held - sound))
     }
 
-    fun setVisible(visible: Boolean) {
+    fun onShown() = setVisible(true)
+
+    /** Rotating restarts the activity but should not interrupt the sound. */
+    fun onHidden(rotating: Boolean) {
+        if (!rotating) setVisible(false)
+    }
+
+    private fun setVisible(visible: Boolean) {
         this.visible = visible
         var next = state.value
         // No button stays held, by finger or latch, once the app is hidden.

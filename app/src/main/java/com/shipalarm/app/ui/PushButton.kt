@@ -66,14 +66,8 @@ fun PushButton(
     val action = stringResource(if (pressed) R.string.button_release else R.string.button_hold)
 
     var focused by remember { mutableStateOf(false) }
-    val keys = remember { KeyHold() }
-    fun releaseKey() {
-        if (keys.down) {
-            keys.down = false
-            report(false)
-        }
-    }
-    DisposableEffect(Unit) { onDispose(::releaseKey) }
+    val input = remember { ButtonInput { report(it) } }
+    DisposableEffect(Unit) { onDispose(input::releaseKey) }
 
     Canvas(
         modifier
@@ -83,31 +77,21 @@ fun PushButton(
                 contentDescription = description
                 stateDescription = state
                 onClick(label = action) {
-                    report(!pressed)
+                    input.click(pressed)
                     true
                 }
             }
             .onFocusChanged {
                 focused = it.isFocused
-                if (!it.isFocused) releaseKey()
+                if (!it.isFocused) input.releaseKey()
             }
-            .onKeyEvent { event ->
-                if (event.key !in HOLD_KEYS) return@onKeyEvent false
-                if (event.type == KeyEventType.KeyUp) {
-                    releaseKey()
-                } else if (event.type == KeyEventType.KeyDown && !keys.down) {
-                    keys.down = true
-                    report(true)
-                }
-                true
-            }
+            .onKeyEvent { input.onKey(it.key, it.type) }
             .focusable()
             .graphicsLayer()
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
-                    val fromCenter = down.position - Offset(size.width / 2f, size.height / 2f)
-                    if (hypot(fromCenter.x, fromCenter.y) > size.width / 2f) return@awaitEachGesture
+                    if (!isOnButton(down.position, size.width.toFloat())) return@awaitEachGesture
                     down.consume()
                     report(true)
                     try {
@@ -178,6 +162,36 @@ fun PushButton(
     }
 }
 
-private class KeyHold {
-    var down = false
+/** Whether a touch in a square [width] wide lands on the round button inside it. */
+internal fun isOnButton(touch: Offset, width: Float): Boolean {
+    val fromCenter = touch - Offset(width / 2, width / 2)
+    return hypot(fromCenter.x, fromCenter.y) <= width / 2
+}
+
+/** Turns keys and accessibility clicks into the button being held or released. */
+internal class ButtonInput(private val report: (Boolean) -> Unit) {
+    private var keyDown = false
+
+    /** Reports whether the key is one that works the button. */
+    fun onKey(key: Key, type: KeyEventType): Boolean {
+        if (key !in HOLD_KEYS) return false
+        if (type == KeyEventType.KeyUp) {
+            releaseKey()
+        } else if (type == KeyEventType.KeyDown && !keyDown) {
+            keyDown = true
+            report(true)
+        }
+        return true
+    }
+
+    /** For when the key's release will not arrive, such as after losing focus. */
+    fun releaseKey() {
+        if (keyDown) {
+            keyDown = false
+            report(false)
+        }
+    }
+
+    /** A click cannot be held, so it flips whether the button is [pressed]. */
+    fun click(pressed: Boolean) = report(!pressed)
 }
