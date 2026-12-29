@@ -55,6 +55,17 @@ ffplay -nodisp -loop 0 out/alarm.wav
 - **Alarm:** One pulse is taken from before the ringing starts, and the thunk is
   filtered out.
 
+## Design
+
+Each sound has its own script, which reads the recording and writes one file to
+`out/`. Shared audio code is in `audio.py`, and `all.py` runs all three.
+
+In each script, tuning values are at the top and `main()` shows the processing
+steps.
+
+The files in `out/` are committed. After a refactor, `git status out/` should
+show no changes.
+
 ## Limitations
 
 The scripts rely on timestamps and frequencies measured from this recording and

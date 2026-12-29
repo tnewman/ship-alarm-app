@@ -1,115 +1,210 @@
 #!/usr/bin/env python3
 """Build out/ring.wav: the ringing with the alarm and thunk removed.
 
-The alarm is an exact digital loop, so the clean copy from 3.65-7.5 s is aligned
-with each later repeat and subtracted. The ringing is continuous, so a short,
-even stretch of the result is enough to loop.
+The alarm is an exact digital loop, so a clean copy of it from before the
+ringing starts can be aligned with each later repeat and subtracted:
+
+1. High-pass the recording, which removes the thunk.
+2. For each repeat of the alarm, align the clean copy to a fraction of a sample,
+   match its level in each frequency bin and subtract it.
+3. Join what is left of the repeats into one long stretch of ringing.
+4. The ringing is continuous, so cut a short, even piece of it and loop that.
 """
-import subprocess
-from pathlib import Path
+from dataclasses import dataclass
 
 import numpy as np
 from scipy import signal
-from scipy.io import wavfile
 
-SR = 48000
-HERE = Path(__file__).resolve().parent
-SOURCE = HERE / "ship-alarm-sound.webm"
-OUT = HERE / "out"
-OUT.mkdir(exist_ok=True)
-pcm = subprocess.run(["ffmpeg", "-v", "error", "-i", str(SOURCE), "-vn", "-ac", "2",
-                      "-ar", str(SR), "-f", "f32le", "-"], check=True, capture_output=True).stdout
-stereo = np.frombuffer(pcm, np.float32).reshape(-1, 2).astype(float)
-mono = stereo.mean(axis=1)
-STFT = dict(fs=SR, nperseg=2048, noverlap=1536)
+from audio import (EPSILON, SAMPLE_RATE, butterworth, cut, fade_in_ramp,
+                   load_recording, make_loop, normalize, save_wav)
 
+STFT = dict(fs=SAMPLE_RATE, nperseg=2048, noverlap=1536)
+HOP = STFT["nperseg"] - STFT["noverlap"]  # samples between STFT frames
 
-def cut(y, a, b):
-    return y[round(a * SR):round(b * SR)]
+# Removing the alarm
+THUNK_CUTOFF_HZ = 1000  # removes the thunk; little ringing lives below this
+CLEAN_ALARM_S = (3.65, 7.5)  # alarm with no ringing over it
+REPEAT_OFFSETS_S = (6.039, 12.079, 18.118, 24.464)  # later repeats, after that
+SEARCH_MARGIN = 480  # samples searched either side of the expected position
+MAX_GAIN_ERROR = 0.5  # fitted gains further than this from 1 are not trusted
+RESIDUE_SUPPRESSION = 0.1  # how strongly leftover alarm is turned down
+MIN_GAIN = 0.2  # floor for that suppression
+EDGE_TRIM_S = 0.1  # trimmed from both ends of each repeat
+CROSSFADE_S = 0.1  # used to join the repeats and to close the loop
 
+# Measuring the ringing's flutter, a regular wobble in its level
+FLUTTER_CUTOFF_HZ = 9000  # the flutter is measured above this
+FLUTTER_RANGE_HZ = (27, 33)  # expected flutter rate
+ENVELOPE_DECIMATION = 48  # keep every 48th sample of the envelope (1 kHz)
 
-def highpass(y, hz):
-    return signal.sosfiltfilt(signal.butter(8, hz, "highpass", fs=SR, output="sos"), y, axis=0)
-
-
-def db(y):
-    return 10 * np.log10(np.mean(y ** 2) + 1e-20)
-
-
-def make_loop(y, fade):
-    """Fold the tail onto the head (equal power) so the end runs into the start."""
-    n = round(fade * SR)
-    ramp = np.sin(np.linspace(0, np.pi / 2, n))
-    if y.ndim > 1:
-        ramp = ramp[:, None]
-    out = y[:-n].copy()
-    out[:n] = out[:n] * ramp + y[-n:] * ramp[::-1]
-    return out
+# Choosing the loop
+LOOP_BEATS = range(55, 66)  # candidate lengths in flutter cycles, 1.8 to 2.2 s
+START_STEP = 480  # samples between candidate start positions
+BAND_BINS = range(48, 560, 32)  # STFT bin where each 32-bin band starts
+UNEVENNESS_PENALTY = 0.25
 
 
-def save(name, y):
-    y = y * 10 ** (-3 / 20) / np.abs(y).max()
-    wavfile.write(OUT / name, SR, np.round(y * 32767).astype(np.int16))
-    print(f"wrote out/{name}  {len(y) / SR:.2f} s")
+@dataclass
+class LoopCandidate:
+    """A stretch of the ringing that could be looped."""
+    start: int  # samples
+    length: int  # samples, not counting the crossfade
+    end_match: float  # similarity of the two ends that get crossfaded
+    unevenness: float  # how much the level varies, in dB
+
+    @property
+    def score(self):
+        return self.end_match - UNEVENNESS_PENALTY * self.unevenness
 
 
-# align the clean alarm with each of its repeats and subtract it
-hp = highpass(mono, 1000)  # removes the thunk; little ringing lives below this
-T0, T1 = 3.65, 7.5
-template = cut(hp, T0, T1)
-pieces = []
-for guess in (6.039, 12.079, 18.118, 24.464):  # offsets of the alarm's repeats
-    start, n = round((T0 + guess) * SR), len(template)
-    search = hp[start - 480:start + n + 480]
+def level_db(samples):
+    return 10 * np.log10(np.mean(samples ** 2) + EPSILON)
+
+
+def subsample_peak_offset(before, peak, after):
+    """Locate a peak between samples by fitting a parabola to three values.
+
+    Returns the offset from the middle value, in samples.
+    """
+    return 0.5 * (before - after) / (before - 2 * peak + after)
+
+
+def delay_samples(samples, delay):
+    """Delay a signal by a fraction of a sample, using its spectrum."""
+    pad = 64  # keeps the ends from wrapping into each other
+    size = len(samples) + 2 * pad
+    spectrum = np.fft.rfft(np.pad(samples, (pad, pad)))
+    spectrum *= np.exp(-2j * np.pi * np.fft.rfftfreq(size) * delay)
+    return np.fft.irfft(spectrum, size)[pad:-pad]
+
+
+def align_alarm(recording, template, expected_start):
+    """Find a repeat of the alarm near `expected_start` and line it up.
+
+    Returns the matching stretch of the recording, the template shifted to fit
+    it, and how far the repeat was from the expected position, in samples.
+    """
+    search_start = expected_start - SEARCH_MARGIN
+    search_end = expected_start + len(template) + SEARCH_MARGIN
+    search = recording[search_start:search_end]
     score = signal.correlate(search, template, "valid")
-    k = int(np.argmax(score))
-    p, q, r = score[k - 1:k + 2]
-    delay = 0.5 * (p - r) / (p - 2 * q + r)  # sub-sample part of the lag
-    spectrum = np.fft.rfft(np.pad(template, (64, 64)))
-    spectrum *= np.exp(-2j * np.pi * np.fft.rfftfreq(n + 128) * delay)
-    alarm = np.fft.irfft(spectrum, n + 128)[64:-64]
-    mixed = search[k:k + n]
-    # fit one complex gain per frequency bin over the whole stretch
-    _, _, M = signal.stft(mixed, **STFT)
-    _, _, A = signal.stft(alarm, **STFT)
-    h = (M * A.conj()).sum(1) / ((np.abs(A) ** 2).sum(1) + 1e-20)
-    h = np.where(np.abs(h - 1) < 0.5, h, 1)[:, None]
-    rest = M - h * A
-    # soften whatever alarm residue is left, using the alarm as a guide
-    keep = np.clip(1 - 0.1 * np.abs(A) ** 2 / (np.abs(rest) ** 2 + 1e-20), 0.2, 1)
-    _, clean = signal.istft(rest * keep, **STFT)
-    clean = clean[:n]
-    print(f"  repeat at {T0 + guess:5.2f} s: lag {(k - 480 + delay) / SR * 1000:+.2f} ms, "
-          f"level removed {db(mixed) - db(clean):.1f} dB")
-    pieces.append(clean[SR // 10:-SR // 10])
+    best = int(np.argmax(score))
+    fraction = subsample_peak_offset(*score[best - 1:best + 2])
+    mixed = search[best:best + len(template)]
+    lag = best - SEARCH_MARGIN + fraction
+    return mixed, delay_samples(template, fraction), lag
 
-ramp = np.sin(np.linspace(0, np.pi / 2, SR // 10))
-joined = pieces[0]
-for piece in pieces[1:]:
-    seam = joined[-len(ramp):] * ramp[::-1] + piece[:len(ramp)] * ramp
-    joined = np.concatenate([joined[:-len(ramp)], seam, piece[len(ramp):]])
-# Cut a short piece that repeats unnoticeably. Its length is a whole number of the
-# ringing's ~30 Hz flutter; pick the most even stretch whose ends match best.
-FADE = SR // 10
-envelope = np.abs(signal.hilbert(signal.sosfiltfilt(
-    signal.butter(4, 9000, "highpass", fs=SR, output="sos"), joined)))[::48]
-freqs, spectrum = signal.welch(envelope - envelope.mean(), 1000, nperseg=4096, nfft=65536)
-near = (freqs > 27) & (freqs < 33)
-beat = SR / freqs[near][np.argmax(spectrum[near])]  # samples per flutter cycle
-_, _, Z = signal.stft(joined, **STFT)
-levels = 10 * np.log10(np.array([(np.abs(Z[lo:lo + 32]) ** 2).sum(0)
-                                 for lo in range(48, 560, 32)]) + 1e-20)  # per band, per frame
-hop = STFT["nperseg"] - STFT["noverlap"]
-best = None
-for beats in range(55, 66):  # about 1.8 to 2.2 s
-    length = round(beats * beat)
-    for start in range(0, len(joined) - length - FADE, 480):
-        head, tail = joined[start:start + FADE], joined[start + length:start + length + FADE]
-        match = np.dot(head, tail) / (np.linalg.norm(head) * np.linalg.norm(tail))
-        unevenness = levels[:, start // hop:(start + length) // hop].std(axis=1).mean()
-        score = match - 0.25 * unevenness
-        if best is None or score > best[0]:
-            best = (score, start, length, match, unevenness)
-_, start, length, match, unevenness = best
-print(f"  cut at {start / SR:.2f} s, {length / SR:.3f} s long, end match {match:.2f}")
-save("ring.wav", make_loop(joined[start:start + length + FADE], FADE / SR))
+
+def subtract_alarm(mixed, alarm):
+    """Remove the aligned alarm from a stretch of the recording."""
+    _, _, mixed_stft = signal.stft(mixed, **STFT)
+    _, _, alarm_stft = signal.stft(alarm, **STFT)
+
+    # fit one complex gain per frequency bin over the whole stretch
+    cross_power = (mixed_stft * alarm_stft.conj()).sum(1)
+    alarm_power = (np.abs(alarm_stft) ** 2).sum(1)
+    gain = cross_power / (alarm_power + EPSILON)
+    gain = np.where(np.abs(gain - 1) < MAX_GAIN_ERROR, gain, 1)[:, None]
+    rest = mixed_stft - gain * alarm_stft
+
+    # soften whatever alarm residue is left, using the alarm as a guide
+    residue_ratio = np.abs(alarm_stft) ** 2 / (np.abs(rest) ** 2 + EPSILON)
+    keep = np.clip(1 - RESIDUE_SUPPRESSION * residue_ratio, MIN_GAIN, 1)
+
+    _, cleaned = signal.istft(rest * keep, **STFT)
+    return cleaned[:len(mixed)]
+
+
+def extract_ringing(recording):
+    """Subtract the alarm from each of its repeats and return what is left."""
+    template = cut(recording, *CLEAN_ALARM_S)
+    trim = int(EDGE_TRIM_S * SAMPLE_RATE)
+    pieces = []
+    for offset_s in REPEAT_OFFSETS_S:
+        start_s = CLEAN_ALARM_S[0] + offset_s
+        mixed, alarm, lag = align_alarm(recording, template,
+                                        round(start_s * SAMPLE_RATE))
+        cleaned = subtract_alarm(mixed, alarm)
+        print(f"  repeat at {start_s:5.2f} s: "
+              f"lag {lag / SAMPLE_RATE * 1000:+.2f} ms, "
+              f"level removed {level_db(mixed) - level_db(cleaned):.1f} dB")
+        pieces.append(cleaned[trim:-trim])
+    return pieces
+
+
+def crossfade_join(pieces, fade_length):
+    """Concatenate the pieces, crossfading each into the next."""
+    ramp = fade_in_ramp(fade_length)
+    joined = pieces[0]
+    for piece in pieces[1:]:
+        seam = (joined[-fade_length:] * ramp[::-1]
+                + piece[:fade_length] * ramp)
+        joined = np.concatenate(
+            [joined[:-fade_length], seam, piece[fade_length:]])
+    return joined
+
+
+def measure_flutter_period(ringing):
+    """Return the length of one flutter cycle, in samples."""
+    treble = butterworth(ringing, 4, FLUTTER_CUTOFF_HZ, "highpass")
+    envelope = np.abs(signal.hilbert(treble))[::ENVELOPE_DECIMATION]
+    freqs, power = signal.welch(envelope - envelope.mean(),
+                                SAMPLE_RATE // ENVELOPE_DECIMATION,
+                                nperseg=4096, nfft=65536)
+    low, high = FLUTTER_RANGE_HZ
+    near = (freqs > low) & (freqs < high)
+    return SAMPLE_RATE / freqs[near][np.argmax(power[near])]
+
+
+def band_levels(samples):
+    """Level of each frequency band in each STFT frame, in dB."""
+    _, _, stft = signal.stft(samples, **STFT)
+    power = np.array([(np.abs(stft[low:low + BAND_BINS.step]) ** 2).sum(0)
+                      for low in BAND_BINS])
+    return 10 * np.log10(power + EPSILON)
+
+
+def choose_loop(ringing, flutter_period, fade_length):
+    """Pick the most even stretch of ringing whose ends match best.
+
+    Candidate lengths are whole numbers of flutter cycles, so the flutter stays
+    in rhythm across the loop point.
+    """
+    levels = band_levels(ringing)
+    best = None
+    for beats in LOOP_BEATS:
+        length = round(beats * flutter_period)
+        last_start = len(ringing) - length - fade_length
+        for start in range(0, last_start, START_STEP):
+            head = ringing[start:start + fade_length]
+            tail = ringing[start + length:start + length + fade_length]
+            frames = levels[:, start // HOP:(start + length) // HOP]
+            candidate = LoopCandidate(
+                start=start,
+                length=length,
+                end_match=(np.dot(head, tail)
+                           / (np.linalg.norm(head) * np.linalg.norm(tail))),
+                unevenness=frames.std(axis=1).mean(),
+            )
+            if best is None or candidate.score > best.score:
+                best = candidate
+    return best
+
+
+def main():
+    mono = load_recording().mean(axis=1)
+    recording = butterworth(mono, 8, THUNK_CUTOFF_HZ, "highpass")
+    fade_length = int(CROSSFADE_S * SAMPLE_RATE)
+
+    ringing = crossfade_join(extract_ringing(recording), fade_length)
+    loop = choose_loop(ringing, measure_flutter_period(ringing), fade_length)
+    print(f"  cut at {loop.start / SAMPLE_RATE:.2f} s, "
+          f"{loop.length / SAMPLE_RATE:.3f} s long, "
+          f"end match {loop.end_match:.2f}")
+
+    stretch = ringing[loop.start:loop.start + loop.length + fade_length]
+    save_wav("ring.wav", normalize(make_loop(stretch, fade_length)))
+
+
+if __name__ == "__main__":
+    main()

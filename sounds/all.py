@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
 """Build all three sounds."""
-import subprocess
-import sys
-from pathlib import Path
+import alarm
+import ring
+import thunk
 
-for script in ("thunk.py", "ring.py", "alarm.py"):
-    subprocess.run([sys.executable, str(Path(__file__).resolve().parent / script)], check=True)
+
+def main():
+    for module in (thunk, ring, alarm):
+        module.main()
+
+
+if __name__ == "__main__":
+    main()
