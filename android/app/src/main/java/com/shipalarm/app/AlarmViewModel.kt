@@ -30,7 +30,7 @@ class AlarmViewModel(private val players: Map<Sound, Player>) : ViewModel() {
 
     fun setVisible(visible: Boolean) {
         this.visible = visible
-        // A finger cannot still be on a button of a hidden app.
+        // No button stays held, by finger or latch, once the app is hidden.
         if (!visible) held = emptySet()
         Sound.entries.forEach(::update)
     }

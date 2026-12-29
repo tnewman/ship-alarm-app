@@ -34,9 +34,13 @@ class MainActivity : ComponentActivity() {
         )
         volumeControlStream = AudioManager.STREAM_MUSIC
         setContent {
-            // The screen timing out would otherwise silence a switched-on sound.
+            // The screen timing out would otherwise silence a switched-on sound,
+            // or release a button latched by an accessibility service.
             val view = LocalView.current
-            SideEffect { view.keepScreenOn = viewModel.switchedOn.isNotEmpty() }
+            SideEffect {
+                view.keepScreenOn =
+                    viewModel.switchedOn.isNotEmpty() || viewModel.held.isNotEmpty()
+            }
             AlarmPanel(
                 switchedOn = viewModel.switchedOn,
                 held = viewModel.held,

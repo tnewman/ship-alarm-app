@@ -20,12 +20,17 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import kotlin.math.hypot
 
-/** A large red momentary button that reports how long it is held. */
+/**
+ * A large red momentary button that reports how long it is held. An accessibility
+ * click cannot be held, so it latches the button until the next one.
+ */
 @Composable
 fun PushButton(
     description: String,
@@ -47,6 +52,11 @@ fun PushButton(
             .semantics {
                 role = Role.Button
                 contentDescription = description
+                stateDescription = if (pressed) "Held" else "Released"
+                onClick(label = if (pressed) "release" else "hold") {
+                    report(!pressed)
+                    true
+                }
             }
             .pointerInput(Unit) {
                 awaitEachGesture {
