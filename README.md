@@ -1,10 +1,10 @@
 # Ship Alarm
-Ship Alarm is an Android app with a push button and a toggle switch for each of
-three looping sounds: ring, alarm and thunk.
+Ship Alarm is an Android app to play back sounds from a ship 
+alarm from a freighter.
 
-The push button plays a sound until released. The toggle switch 
-plays a sound until toggled again. Closing the app turns everything off.
-A red light under each sound's name is lit while that sound is on.
+This app exists for two reasons:
+1. See how well Claude can build an Android app from scratch.
+2. My kids enjoy Android apps that make sounds.
 
 ## Project Setup
 1. Install the latest LTS JDK
@@ -13,3 +13,27 @@ A red light under each sound's name is lit while that sound is on.
    ```bash
    android sdk install platform-tools cmdline-tools/latest
    ```
+
+## Development
+
+Run these commands from the root of the project. They use `adb`, which is in
+the `platform-tools` directory of the Android SDK, so add that directory to your
+`PATH`.
+
+### Build the app
+```bash
+./gradlew assembleDebug
+```
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+
+### Run the unit tests
+```bash
+./gradlew testDebugUnitTest
+```
+
+### Run the Android tests
+These need a running emulator (see [Deploy to an emulator](#deploy-to-an-emulator))
+or a connected device.
+```bash
+./gradlew connectedDebugAndroidTest
+```
