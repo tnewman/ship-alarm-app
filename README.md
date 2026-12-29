@@ -6,7 +6,7 @@ The push button plays a sound until released. The toggle switch
 plays a sound until toggled again.
 
 ## Project Setup
-1. Install a JDK, version 17 or newer.
+1. Install the latest LTS JDK
 2. Install [Android CLI](https://developer.android.com/cli).
 3. Install the Android SDK:
    ```bash
