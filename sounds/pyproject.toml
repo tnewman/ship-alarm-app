@@ -1,7 +1,7 @@
 [project]
 name = "alarm-sounds"
 version = "0.1.0"
-description = "Extract loopable thunk, ringing and alarm sounds from a recording."
+description = "Extract loopable thunk, ringing and buzz sounds from a recording."
 readme = "SOUNDS.md"
 requires-python = ">=3.12"
 dependencies = [

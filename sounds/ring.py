@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Build out/ring.wav: the ringing with the alarm and thunk removed.
+"""Build out/ring.wav: the ringing with the buzz and thunk removed.
 
-The alarm is an exact digital loop, so a clean copy of it from before the
+The buzzer is an exact digital loop, so a clean copy of it from before the
 ringing starts can be aligned with each later repeat and subtracted:
 
 1. High-pass the recording, which removes the thunk.
-2. For each repeat of the alarm, align the clean copy to a fraction of a sample,
+2. For each repeat of the buzz, align the clean copy to a fraction of a sample,
    match its level in each frequency bin and subtract it.
 3. Join what is left of the repeats into one long stretch of ringing.
 4. The ringing is continuous, so cut a short, even piece of it and loop that.
@@ -21,13 +21,13 @@ from audio import (EPSILON, SAMPLE_RATE, butterworth, cut, fade_in_ramp,
 STFT = dict(fs=SAMPLE_RATE, nperseg=2048, noverlap=1536)
 HOP = STFT["nperseg"] - STFT["noverlap"]  # samples between STFT frames
 
-# Removing the alarm
+# Removing the buzz
 THUNK_CUTOFF_HZ = 1000  # removes the thunk; little ringing lives below this
-CLEAN_ALARM_S = (3.65, 7.5)  # alarm with no ringing over it
+CLEAN_BUZZ_S = (3.65, 7.5)  # buzz with no ringing over it
 REPEAT_OFFSETS_S = (6.039, 12.079, 18.118, 24.464)  # later repeats, after that
 SEARCH_MARGIN = 480  # samples searched either side of the expected position
 MAX_GAIN_ERROR = 0.5  # fitted gains further than this from 1 are not trusted
-RESIDUE_SUPPRESSION = 0.1  # how strongly leftover alarm is turned down
+RESIDUE_SUPPRESSION = 0.1  # how strongly leftover buzz is turned down
 MIN_GAIN = 0.2  # floor for that suppression
 EDGE_TRIM_S = 0.1  # trimmed from both ends of each repeat
 CROSSFADE_S = 0.1  # used to join the repeats and to close the loop
@@ -78,8 +78,8 @@ def delay_samples(samples, delay):
     return np.fft.irfft(spectrum, size)[pad:-pad]
 
 
-def align_alarm(recording, template, expected_start):
-    """Find a repeat of the alarm near `expected_start` in a mono recording.
+def align_buzz(recording, template, expected_start):
+    """Find a repeat of the buzz near `expected_start` in a mono recording.
 
     Returns where the best match starts, plus the fraction of a sample by which
     the repeat is later than that.
@@ -93,20 +93,20 @@ def align_alarm(recording, template, expected_start):
     return search_start + best, fraction
 
 
-def subtract_alarm(mixed, alarm):
-    """Remove the aligned alarm from a stretch of the recording."""
+def subtract_buzz(mixed, buzz):
+    """Remove the aligned buzz from a stretch of the recording."""
     _, _, mixed_stft = signal.stft(mixed, **STFT)
-    _, _, alarm_stft = signal.stft(alarm, **STFT)
+    _, _, buzz_stft = signal.stft(buzz, **STFT)
 
     # fit one complex gain per frequency bin over the whole stretch
-    cross_power = (mixed_stft * alarm_stft.conj()).sum(1)
-    alarm_power = (np.abs(alarm_stft) ** 2).sum(1)
-    gain = cross_power / (alarm_power + EPSILON)
+    cross_power = (mixed_stft * buzz_stft.conj()).sum(1)
+    buzz_power = (np.abs(buzz_stft) ** 2).sum(1)
+    gain = cross_power / (buzz_power + EPSILON)
     gain = np.where(np.abs(gain - 1) < MAX_GAIN_ERROR, gain, 1)[:, None]
-    rest = mixed_stft - gain * alarm_stft
+    rest = mixed_stft - gain * buzz_stft
 
-    # soften whatever alarm residue is left, using the alarm as a guide
-    residue_ratio = np.abs(alarm_stft) ** 2 / (np.abs(rest) ** 2 + EPSILON)
+    # soften whatever buzz residue is left, using the buzz as a guide
+    residue_ratio = np.abs(buzz_stft) ** 2 / (np.abs(rest) ** 2 + EPSILON)
     keep = np.clip(1 - RESIDUE_SUPPRESSION * residue_ratio, MIN_GAIN, 1)
 
     _, cleaned = signal.istft(rest * keep, **STFT)
@@ -114,23 +114,23 @@ def subtract_alarm(mixed, alarm):
 
 
 def extract_ringing(recording):
-    """Subtract the alarm from each of its repeats and return what is left.
+    """Subtract the buzz from each of its repeats and return what is left.
 
     Both channels are aligned using the mono mix, so they stay in step.
     """
     mono = recording.mean(axis=1)
-    template = cut(recording, *CLEAN_ALARM_S)
+    template = cut(recording, *CLEAN_BUZZ_S)
     mono_template = template.mean(axis=1)
     trim = int(EDGE_TRIM_S * SAMPLE_RATE)
     pieces = []
     for offset_s in REPEAT_OFFSETS_S:
-        start_s = CLEAN_ALARM_S[0] + offset_s
+        start_s = CLEAN_BUZZ_S[0] + offset_s
         expected = round(start_s * SAMPLE_RATE)
-        start, fraction = align_alarm(mono, mono_template, expected)
+        start, fraction = align_buzz(mono, mono_template, expected)
         mixed = recording[start:start + len(template)]
         cleaned = np.column_stack([
-            subtract_alarm(mixed_channel,
-                           delay_samples(template_channel, fraction))
+            subtract_buzz(mixed_channel,
+                          delay_samples(template_channel, fraction))
             for mixed_channel, template_channel in zip(mixed.T, template.T)])
         lag = start - expected + fraction
         print(f"  repeat at {start_s:5.2f} s: "

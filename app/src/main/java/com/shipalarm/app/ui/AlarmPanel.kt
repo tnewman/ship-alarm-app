@@ -110,9 +110,9 @@ private fun SteelBackground() {
 @Composable
 private fun AlarmPanelPreview() {
     AlarmPanel(
-        switchedOn = setOf(Sound.ALARM, Sound.THUNK),
+        switchedOn = setOf(Sound.BUZZ, Sound.THUNK),
         held = setOf(Sound.THUNK),
-        sounding = setOf(Sound.ALARM),
+        sounding = setOf(Sound.BUZZ),
         onSwitch = { _, _ -> },
         onHold = { _, _ -> },
     )

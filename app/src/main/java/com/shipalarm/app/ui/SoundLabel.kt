@@ -9,6 +9,6 @@ import com.shipalarm.app.audio.Sound
 internal val Sound.label: Int
     get() = when (this) {
         Sound.RING -> R.string.sound_ring
-        Sound.ALARM -> R.string.sound_alarm
+        Sound.BUZZ -> R.string.sound_buzz
         Sound.THUNK -> R.string.sound_thunk
     }

@@ -2,7 +2,7 @@
 Ship Alarm is an Android app to play back sounds from a ship 
 alarm from a freighter.
 
-![Ship Alarm with its Ring, Alarm and Thunk buttons and switches](docs/screenshot.png)
+![Ship Alarm with its Ring, Buzz and Thunk buttons and switches](docs/screenshot.png)
 
 This app exists for two reasons:
 1. See how well Claude can build an Android app from scratch.

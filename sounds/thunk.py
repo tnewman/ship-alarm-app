@@ -31,7 +31,7 @@ WEIGHTING_PASSES = 4
 WIENER_STFT = dict(fs=SAMPLE_RATE, nperseg=1024, noverlap=896)
 NOISE_OVERSUBTRACTION = 3  # higher removes more noise and more of the thunk
 MIN_GAIN = 0.03  # floor for the Wiener filter, which avoids artifacts
-# The thunk has little above this; what is there is hiss and alarm residue.
+# The thunk has little above this; what is there is hiss and buzz residue.
 TREBLE_CUTOFF_HZ = 1800
 
 # Envelope applied to the finished hit
@@ -69,7 +69,7 @@ def find_repeats(stereo):
 
 
 def weighted_average(takes):
-    """Average the takes, giving noisy ones (alarm or ringing on top) less weight.
+    """Average the takes, giving noisy ones (buzz or ringing on top) less weight.
 
     `takes` has shape (takes, samples, channels). Each pass measures how far
     every take is from the current average and reweights it to match.

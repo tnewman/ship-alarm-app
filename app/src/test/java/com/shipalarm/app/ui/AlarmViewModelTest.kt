@@ -106,22 +106,22 @@ class AlarmViewModelTest {
     @Test
     fun aButtonSilencesOnlyItsOwnSound() {
         model.setSwitch(Sound.RING, true)
-        model.setSwitch(Sound.ALARM, true)
+        model.setSwitch(Sound.BUZZ, true)
         model.setHeld(Sound.RING, true)
         model.setHeld(Sound.THUNK, true)
-        assertHearing(Sound.ALARM, Sound.THUNK)
+        assertHearing(Sound.BUZZ, Sound.THUNK)
     }
 
     @Test
     fun closingAndReopeningTheAppTurnsEverythingOff() {
         model.setSwitch(Sound.RING, true)
-        model.setHeld(Sound.ALARM, true)
+        model.setHeld(Sound.BUZZ, true)
 
         model.onHidden(rotating = false)
         assertEquals(AlarmUiState(), model.uiState.value)
         assertHearing()
         assertFalse(phone.held)
-        model.setHeld(Sound.ALARM, false) // the late release of a cancelled gesture
+        model.setHeld(Sound.BUZZ, false) // the late release of a cancelled gesture
 
         model.onShown()
         assertEquals(AlarmUiState(), model.uiState.value)
@@ -132,7 +132,7 @@ class AlarmViewModelTest {
     fun controlsStayOffWhileTheAppIsClosed() {
         model.onHidden(rotating = false)
         model.setSwitch(Sound.RING, true)
-        model.setHeld(Sound.ALARM, true)
+        model.setHeld(Sound.BUZZ, true)
         assertEquals(AlarmUiState(), model.uiState.value)
         assertHearing()
         assertFalse(phone.held)
@@ -154,9 +154,9 @@ class AlarmViewModelTest {
     @Test
     fun soundsPlayTogetherAndStoppingOneLeavesTheOthers() {
         Sound.entries.forEach { model.setSwitch(it, true) }
-        assertHearing(Sound.RING, Sound.ALARM, Sound.THUNK)
+        assertHearing(Sound.RING, Sound.BUZZ, Sound.THUNK)
 
-        model.setSwitch(Sound.ALARM, false)
+        model.setSwitch(Sound.BUZZ, false)
         assertHearing(Sound.RING, Sound.THUNK)
     }
 
@@ -187,7 +187,7 @@ class AlarmViewModelTest {
     fun controlsStayOffIfUsedDuringACall() {
         phone.callStarts()
         model.setSwitch(Sound.RING, true)
-        model.setHeld(Sound.ALARM, true)
+        model.setHeld(Sound.BUZZ, true)
         assertEquals(AlarmUiState(), model.uiState.value)
         assertHearing()
     }
@@ -195,7 +195,7 @@ class AlarmViewModelTest {
     @Test
     fun anotherAppTakingOverTurnsEverythingOff() {
         model.setSwitch(Sound.RING, true)
-        model.setHeld(Sound.ALARM, true)
+        model.setHeld(Sound.BUZZ, true)
 
         phone.anotherAppTakesOver()
         assertEquals(AlarmUiState(), model.uiState.value)

@@ -2,7 +2,7 @@
     <string name="app_name">Ship Alarm</string>
 
     <string name="sound_ring">Ring</string>
-    <string name="sound_alarm">Alarm</string>
+    <string name="sound_buzz">Buzz</string>
     <string name="sound_thunk">Thunk</string>
 
     <string name="button_description">%1$s button</string>

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Build out/alarm.wav: one alarm pulse and its gap, with only the buzzer left.
+"""Build out/buzz.wav: one buzz pulse and its gap, with only the buzzer left.
 
 The pulse is taken from before the ringing starts, so what has to go is the
 thunk, the recording's own clicks and the unevenness after the pulse:
 
-1. Subtract the thunk's spectrum, measured where the alarm is not sounding.
+1. Subtract the thunk's spectrum, measured where the buzzer is not sounding.
 2. Find where the pulses start, and loop one pulse period. The ends are joined
    in the quiet gap, away from the next attack, so the join is not heard.
 3. After the pulse, keep only the buzzer's main tone and make it die away
@@ -20,15 +20,15 @@ from audio import (EPSILON, SAMPLE_RATE, butterworth, cut, load_recording,
 
 # Subtracting the thunk
 STFT = dict(fs=SAMPLE_RATE, nperseg=2048, noverlap=1536)
-THUNK_ONLY_S = (37.4, 46)  # thunks without the alarm
+THUNK_ONLY_S = (37.4, 46)  # thunks without the buzzer
 THUNK_PERCENTILE = 90  # of the power in each frequency bin over that stretch
-THUNK_OVERSUBTRACTION = 2  # higher removes more thunk and more alarm
+THUNK_OVERSUBTRACTION = 2  # higher removes more thunk and more buzz
 MIN_GAIN = 0.02  # floor for the subtraction, which avoids artifacts
 
 # Finding the pulses
 ONSET_CUTOFF_HZ = 1800  # onsets are detected above this
 ENVELOPE_WINDOW_S = 0.01
-LEVEL_REFERENCE_S = (3.7, 7.5)  # alarm used to set the loudness threshold
+LEVEL_REFERENCE_S = (3.7, 7.5)  # buzz used to set the loudness threshold
 ONSET_THRESHOLD = 0.3  # fraction of the 90th percentile level there
 ONSET_SEARCH_S = (3.3, 7.2)
 QUIET_BEFORE_ONSET_S = 0.1  # a pulse only starts after this much quiet
@@ -80,7 +80,7 @@ def subtract_thunk(samples):
 
 
 def find_pulse_onsets(mono):
-    """Return the sample positions where alarm pulses start."""
+    """Return the sample positions where buzz pulses start."""
     treble = butterworth(mono, 8, ONSET_CUTOFF_HZ, "highpass")
     envelope = ndimage.uniform_filter1d(
         np.abs(treble), int(ENVELOPE_WINDOW_S * SAMPLE_RATE))
@@ -184,7 +184,7 @@ def main():
     loop = np.roll(loop, -(join - lead_in), axis=0)
     loop = smooth_decay(normalize(loop))
     loop = filter_loop(remove_ticks(loop), HIGHPASS_HZ, "highpass", 8)
-    save_wav("alarm.wav", normalize(loop))
+    save_wav("buzz.wav", normalize(loop))
 
 
 if __name__ == "__main__":

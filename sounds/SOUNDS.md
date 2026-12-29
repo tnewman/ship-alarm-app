@@ -1,6 +1,6 @@
 # Alarm Sounds
 
-Scripts that extract three loopable sounds (thunk, ringing and alarm) from
+Scripts that extract three loopable sounds (thunk, ringing and buzz) from
 `ship-alarm-sound.webm` using conventional signal processing.
 
 ## Requirements
@@ -33,7 +33,7 @@ Each sound can also be generated individually, for example `uv run thunk.py`.
 |---|---|---|
 | `thunk.py` | `out/thunk.wav` | A single hit, followed by silence up to the next beat |
 | `ring.py` | `out/ring.wav` | About 2 seconds of continuous ringing |
-| `alarm.py` | `out/alarm.wav` | A single alarm pulse and the gap after it |
+| `buzz.py` | `out/buzz.wav` | A single buzz pulse and the gap after it |
 
 ## Playback
 
@@ -42,17 +42,17 @@ Each file is stereo and designed to loop seamlessly. Press `Ctrl+C` to stop play
 ```bash
 ffplay -nodisp -loop 0 out/thunk.wav
 ffplay -nodisp -loop 0 out/ring.wav
-ffplay -nodisp -loop 0 out/alarm.wav
+ffplay -nodisp -loop 0 out/buzz.wav
 ```
 
 ## How It Works
 
 - **Thunk:** The recording repeats the same thunk sample about every 0.75 seconds.
   Averaging 61 repetitions preserves the thunk and largely cancels other sounds.
-- **Ringing:** The alarm repeats every 6.04 seconds, so a clean copy from before
+- **Ringing:** The buzzer repeats every 6.04 seconds, so a clean copy from before
   the ringing starts is subtracted from later repetitions. A short, even section
   of the result is used for the loop.
-- **Alarm:** One pulse is taken from before the ringing starts. The thunk and the
+- **Buzz:** One pulse is taken from before the ringing starts. The thunk and the
   recording's clicks are filtered out, and the decay after the pulse is smoothed.
   The loop is joined in the quiet gap between pulses.
 

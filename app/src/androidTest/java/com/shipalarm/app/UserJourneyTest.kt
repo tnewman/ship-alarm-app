@@ -94,6 +94,6 @@ class UserJourneyTest(private val sound: String) {
     companion object {
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
-        fun sounds() = listOf("Ring", "Alarm", "Thunk")
+        fun sounds() = listOf("Ring", "Buzz", "Thunk")
     }
 }
